@@ -8,7 +8,7 @@
 [![Platform](https://img.shields.io/badge/Платформа-Windows%2011%20%7C%2010%20x64-blue)](https://github.com/denbdenb/dTran)
 [![Release](https://img.shields.io/badge/Релиз-v2.0.1-green.svg)](https://github.com/denbdenb/dTran/releases)
 
-![Скриншот dTran](docs/screenshot.png)
+![Скриншот dTran](docs/screenshot-2026-12-23.png)
 
 **dTran** — это нативный переводчик для рабочего стола Windows, работающий в системном трее. Выделите текст в любом приложении, нажмите глобальную комбинацию клавиш — мгновенно откроется всплывающее окно с переводом, а при необходимости исходный текст можно автоматически заменить переводом на месте.
 
