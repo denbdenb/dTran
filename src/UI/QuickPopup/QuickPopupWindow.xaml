@@ -10,18 +10,38 @@
     </Window.SystemBackdrop>
 
     <Grid x:Name="PopupRootGrid" Padding="14,8,14,12">
+        <Grid.Resources>
+            <Style x:Key="PopupProviderButtonStyle" TargetType="Button">
+                <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+            </Style>
+            <Style x:Key="PopupSelectedProviderButtonStyle" TargetType="Button" BasedOn="{StaticResource PopupProviderButtonStyle}">
+                <Setter Property="BorderBrush" Value="{ThemeResource AccentFillColorDefaultBrush}" />
+                <Setter Property="BorderThickness" Value="1.5" />
+            </Style>
+            <Style x:Key="PopupUtilityButtonStyle" TargetType="Button">
+                <Setter Property="Width" Value="34" />
+                <Setter Property="Height" Value="34" />
+                <Setter Property="CornerRadius" Value="6" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+            </Style>
+        </Grid.Resources>
         <Grid.RowDefinitions>
             <RowDefinition Height="30" />
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" MinHeight="260" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
         <!-- 0. Header / Title Bar -->
         <Grid x:Name="PopupTitleBar" Grid.Row="0" Background="Transparent" Margin="-14,-8,-14,4">
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0" Spacing="6">
                 <Border Width="18" Height="18" CornerRadius="4" Background="#2563EB">
-                    <TextBlock Text="dT" Foreground="White" FontSize="10" FontWeight="Bold"
+                    <TextBlock Text="dT" Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" FontSize="10" FontWeight="Bold"
                                HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </Border>
                 <TextBlock Text="dTran" FontSize="12" FontWeight="SemiBold"
@@ -29,63 +49,123 @@
             </StackPanel>
 
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0" Spacing="4">
-                <Button x:Name="PopupCloseBtn" Visibility="Collapsed" Width="26" Height="26" CornerRadius="4"
+                <Button x:Name="PopupCloseBtn" Visibility="Collapsed" Width="32" Height="32" CornerRadius="4"
                         Background="Transparent" BorderThickness="0" Padding="0" ToolTipService.ToolTip="Hide (Esc)">
                     <FontIcon Glyph="&#xE711;" FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </Button>
             </StackPanel>
         </Grid>
 
-        <!-- 1. Top Language Row: Source | Swap | Target | Restore Defaults | Spacer | OCR -->
-        <Grid Grid.Row="1" Margin="0,0,0,8">
+        <!-- Language selectors share the same center axis as the two text cards. -->
+        <Grid Grid.Row="1" Margin="0,0,0,8" ColumnSpacing="6">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" MinWidth="135" MaxWidth="175" />
+                <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" MinWidth="135" MaxWidth="175" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <ComboBox x:Name="PopupSourceLanguageCombo" AutomationProperties.Name="Source language" Grid.Column="0"
+                      HorizontalAlignment="Stretch" Height="34" CornerRadius="6" FontSize="12" />
+            <Button x:Name="PopupSwapLanguagesBtn" AutomationProperties.Name="Swap languages" Grid.Column="1"
+                    Style="{StaticResource PopupUtilityButtonStyle}" ToolTipService.ToolTip="Swap languages">
+                <FontIcon Glyph="&#xE8AB;" FontSize="16" />
+            </Button>
+            <ComboBox x:Name="PopupTargetLanguageCombo" AutomationProperties.Name="Target language" Grid.Column="2"
+                      HorizontalAlignment="Stretch" Height="34" CornerRadius="6" FontSize="12" />
+        </Grid>
+
+        <!-- Translation controls and utilities share one adaptable toolbar. -->
+        <Grid x:Name="PopupToolbar" Grid.Row="2" ColumnSpacing="6" Margin="0,0,0,10">
+
+            <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
+            <StackPanel x:Name="PopupProviderGroup" Grid.Column="0" Orientation="Horizontal" Spacing="6">
+                <!-- Google Button -->
+                <Button x:Name="PopupServiceGoogleBtn" AutomationProperties.Name="Google Translate" Height="34" CornerRadius="6" Padding="6,0"
+                        Style="{StaticResource PopupSelectedProviderButtonStyle}" ToolTipService.ToolTip="Google Translate">
+                    <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                        <!-- Proper Viewbox avoiding any clipping -->
+                        <Viewbox Width="16" Height="16" Stretch="Uniform" VerticalAlignment="Center">
+                            <Canvas Width="18" Height="18">
+                                <Path Fill="#4285F4" Data="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.717v2.258h2.908c1.702-1.567 2.684-3.874 2.684-6.616z" />
+                                <Path Fill="#34A853" Data="M9 18c2.43 0 4.467-.806 5.956-2.184l-2.908-2.258c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332C2.438 15.983 5.482 18 9 18z" />
+                                <Path Fill="#FBBC05" Data="M3.964 10.707c-.18-.54-.282-1.117-.282-1.707s.102-1.167.282-1.707V4.961H.957C.347 6.173 0 7.547 0 9s.347 2.827.957 4.039l3.007-2.332z" />
+                                <Path Fill="#EA4335" Data="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0 5.482 0 2.438 2.017.957 4.961L3.964 7.293C4.672 5.166 6.656 3.58 9 3.58z" />
+                            </Canvas>
+                        </Viewbox>
+                        <TextBlock x:Name="PopupServiceGoogleText" Text="Google" FontSize="12" FontWeight="Medium" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
 
-            <!-- Source Language -->
-            <ComboBox x:Name="PopupSourceLanguageCombo" Grid.Column="0" HorizontalAlignment="Stretch" Height="30" CornerRadius="5" FontSize="12" />
+                <!-- Yandex Button -->
+                <Button x:Name="PopupServiceYandexBtn" AutomationProperties.Name="Yandex Translate" Height="34" CornerRadius="6" Padding="6,0"
+                        Style="{StaticResource PopupProviderButtonStyle}"
+                        ToolTipService.ToolTip="Yandex Translate">
+                    <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                        <Border CornerRadius="8" Background="#FC3F1D" Width="16" Height="16" VerticalAlignment="Center">
+                            <Path Fill="White" Width="8" Height="10" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                  Data="M7.7 0H4.3C2 0 .4 1.5.4 3.6c0 1.9 1 3.1 2.5 3.7L.2 12.3h2.3l2.5-4.7h.8v4.7h2v-12h-.1zm-2 5.6H4.2c-1.1 0-1.9-.7-1.9-1.9 0-1.2.8-1.9 1.9-1.9h1.5v3.8z" />
+                        </Border>
+                        <TextBlock x:Name="PopupServiceYandexText" Text="Yandex" FontSize="12" FontWeight="Medium" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
 
-            <!-- Swap Languages Button -->
-            <Button x:Name="PopupSwapLanguagesBtn" Grid.Column="1" Width="30" Height="30" CornerRadius="5"
-                    Margin="4,0,4,0" Padding="0" ToolTipService.ToolTip="Swap languages">
-                <FontIcon Glyph="&#xE8AB;" FontSize="12" />
+                <!-- DeepL Button -->
+                <Button x:Name="PopupServiceDeepLBtn" AutomationProperties.Name="DeepL" Height="34" CornerRadius="6" Padding="6,0"
+                        Style="{StaticResource PopupProviderButtonStyle}"
+                        ToolTipService.ToolTip="DeepL Web Translation — Experimental">
+                    <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                        <Border CornerRadius="3" Background="#0F2B46" Width="16" Height="16" VerticalAlignment="Center">
+                            <Path Fill="White" Width="9" Height="10" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                  Data="M3.8 1.5C2.5 1.5 1.5 2.5 1.5 3.8v8.4c0 1.3 1 2.3 2.3 2.3h3.5c4.1 0 7.2-2.9 7.2-7s-3.1-7-7.2-7H3.8zm2.4 3.4h1.1c2.3 0 4.1 1.6 4.1 3.6s-1.8 3.6-4.1 3.6H6.2V4.9z" />
+                        </Border>
+                        <TextBlock x:Name="PopupServiceDeepLText" Text="DeepL" FontSize="12" FontWeight="Medium" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+
+            <CheckBox x:Name="PopupCompareToggle" Grid.Column="1"
+                      MinWidth="0" FontSize="13" VerticalAlignment="Center" VerticalContentAlignment="Center" Padding="8,0,0,0" AutomationProperties.Name="Compare translations">
+                <TextBlock x:Name="PopupCompareLabel" Text="Compare translations" TextWrapping="NoWrap" FontSize="13" VerticalAlignment="Center" />
+            </CheckBox>
+            <Button x:Name="PopupTranslateActionBtn" Grid.Column="2"
+                    Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Right"
+                    Height="34" MinWidth="106" Padding="10,0" CornerRadius="6" IsEnabled="False"
+                    AutomationProperties.Name="Translate (Ctrl+Enter)" ToolTipService.ToolTip="Translate (Ctrl+Enter)">
+                <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center">
+                    <FontIcon Glyph="&#xE774;" FontSize="13" Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
+                    <TextBlock x:Name="PopupTranslateActionText" Text="Translate" FontSize="13" FontWeight="SemiBold" Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
+                </StackPanel>
             </Button>
-
-            <!-- Target Language -->
-            <ComboBox x:Name="PopupTargetLanguageCombo" Grid.Column="2" HorizontalAlignment="Stretch" Height="30" CornerRadius="5" FontSize="12" />
-
-            <!-- Restore Defaults Button (icon-only) -->
-            <Button x:Name="PopupRestoreDefaultsBtn" Grid.Column="3" Width="30" Height="30" CornerRadius="5"
-                    Margin="4,0,0,0" Padding="0" ToolTipService.ToolTip="Restore default languages">
-                <FontIcon Glyph="&#xE777;" FontSize="12" />
-            </Button>
-
-            <!-- Spacer column (Grid.Column 4) fills remaining space -->
-
-            <!-- OCR Button (icon-only) aligned to right of text fields -->
-            <Button x:Name="PopupOcrBtn" Grid.Column="5" Width="30" Height="30" CornerRadius="5"
-                    Padding="0" ToolTipService.ToolTip="Screen OCR and translate">
-                <FontIcon Glyph="&#xEE6F;" FontSize="12" />
-            </Button>
+            <StackPanel x:Name="PopupUtilityGroup" Grid.Column="3" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <Button x:Name="PopupRestoreDefaultsBtn" AutomationProperties.Name="Restore default languages"
+                        Style="{StaticResource PopupUtilityButtonStyle}" ToolTipService.ToolTip="Restore default languages">
+                    <FontIcon Glyph="&#xE777;" FontSize="16" />
+                </Button>
+                <Button x:Name="PopupOcrBtn" AutomationProperties.Name="Screen OCR"
+                        Style="{StaticResource PopupUtilityButtonStyle}" ToolTipService.ToolTip="Screen OCR and translate">
+                    <FontIcon Glyph="&#xEE6F;" FontSize="16" />
+                </Button>
+                <Button x:Name="PopupHistoryBtn" AutomationProperties.Name="History"
+                        Style="{StaticResource PopupUtilityButtonStyle}" ToolTipService.ToolTip="Translation history">
+                    <FontIcon x:Name="PopupHistoryBtnIcon" Glyph="&#xE81C;" FontSize="16" />
+                </Button>
+                <Button x:Name="PopupSettingsBtn" AutomationProperties.Name="Settings"
+                        Style="{StaticResource PopupUtilityButtonStyle}" ToolTipService.ToolTip="Settings">
+                    <FontIcon Glyph="&#xE713;" FontSize="16" />
+                </Button>
+            </StackPanel>
         </Grid>
 
-        <!-- 2. Middle Content Area: Translation Views or Inline History View -->
-        <Grid Grid.Row="2" Margin="0,0,0,8">
-
-            <!-- 2A. Translation Cards -->
+        <Grid Grid.Row="3">
             <Grid x:Name="PopupTranslateGrid">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
-                    <RowDefinition Height="*" MinHeight="85" />
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="*" MinHeight="85" />
+                    <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
-
                 <!-- DeepL Experimental Notice Banner (dismissible) -->
                 <Border x:Name="PopupDeepLNoticeCard" Visibility="Collapsed" Grid.Row="0"
                         Background="{ThemeResource SubtleFillColorSecondaryBrush}"
@@ -105,7 +185,7 @@
                                        Text="Unofficial experimental web provider. Availability depends on web service. Do not send confidential personal data."
                                        FontSize="10" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
                         </StackPanel>
-                        <Button x:Name="PopupDeepLNoticeCloseBtn" Grid.Column="1" Width="20" Height="20"
+                        <Button x:Name="PopupDeepLNoticeCloseBtn" AutomationProperties.Name="Dismiss notice" ToolTipService.ToolTip="Dismiss notice" Grid.Column="1" Width="20" Height="20"
                                 Padding="0" CornerRadius="3" Background="Transparent" BorderThickness="0"
                                 VerticalAlignment="Top" HorizontalAlignment="Right">
                             <FontIcon Glyph="&#xE711;" FontSize="9" />
@@ -113,90 +193,100 @@
                     </Grid>
                 </Border>
 
-                <!-- Source / Input Text Card -->
-                <Border Grid.Row="1" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
-                        CornerRadius="7" Padding="10,6,10,6" Margin="0,0,0,6">
-                    <Grid>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="*" />
-                        </Grid.RowDefinitions>
-
-                        <!-- Card Header -->
-                        <Grid Grid.Row="0" Margin="0,0,0,4">
-                            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                <TextBlock x:Name="PopupSourceHeaderTextBlock" Text="Source text" FontSize="11" Foreground="{ThemeResource TextFillColorTertiaryBrush}" VerticalAlignment="Center" />
-                                <TextBlock x:Name="PopupCharCountTextBlock" Text="0 chars" FontSize="11" Foreground="{ThemeResource TextFillColorTertiaryBrush}" VerticalAlignment="Center" />
+                <Grid x:Name="PopupCardsGrid" Grid.Row="1" RowSpacing="10" ColumnSpacing="0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition x:Name="PopupFirstCardRow" Height="*" />
+                        <RowDefinition x:Name="PopupSecondCardRow" Height="*" />
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition x:Name="PopupFirstCardColumn" Width="*" />
+                        <ColumnDefinition x:Name="PopupSecondCardColumn" Width="0" />
+                    </Grid.ColumnDefinitions>
+                    <Border x:Name="PopupSourceCard" Grid.Row="0" Grid.Column="0"
+                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
+                            CornerRadius="8" Padding="10">
+                        <Grid RowSpacing="5">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                <TextBlock x:Name="PopupSourceHeaderTextBlock" Text="Source text" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                <TextBlock x:Name="PopupCharCountTextBlock" Text="0 chars" FontSize="12" VerticalAlignment="Center"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                             </StackPanel>
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="4">
-                                <Button x:Name="PopupSourceSpeakBtn" Width="24" Height="24" CornerRadius="4"
-                                        Padding="0" Background="Transparent" BorderThickness="0" ToolTipService.ToolTip="Listen (TTS)">
-                                    <FontIcon x:Name="PopupSourceSpeakIcon" Glyph="&#xE767;" FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <TextBox x:Name="PopupSourceTextBox" Grid.Row="1" AcceptsReturn="True" TextWrapping="Wrap"
+                                     ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollMode="Auto"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.HorizontalScrollMode="Disabled"
+                                     VerticalAlignment="Stretch" VerticalContentAlignment="Top" MinHeight="0"
+                                     BorderThickness="0" Background="Transparent" Padding="0,0,0,38" FontSize="14"
+                                     AutomationProperties.Name="Source text" PlaceholderText="Enter or paste text to translate..." />
+                            <StackPanel Grid.Row="1" Canvas.ZIndex="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                        Margin="0,0,14,4" Spacing="3" Background="{ThemeResource SolidBackgroundFillColorSecondaryBrush}">
+                                <Button x:Name="PopupPasteBtn" Width="30" Height="30" Padding="0"
+                                        AutomationProperties.Name="Paste text" ToolTipService.ToolTip="Paste text">
+                                    <FontIcon Glyph="&#xE77F;" FontSize="14" />
                                 </Button>
-                                <Button x:Name="PopupClearTextBtn" Width="24" Height="24" CornerRadius="4"
-                                        Padding="0" Background="Transparent" BorderThickness="0" ToolTipService.ToolTip="Clear">
-                                    <FontIcon Glyph="&#xE711;" FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <Button x:Name="PopupSourceSpeakBtn" Width="30" Height="30" Padding="0"
+                                        AutomationProperties.Name="Speak source text" ToolTipService.ToolTip="Listen (TTS)">
+                                    <FontIcon x:Name="PopupSourceSpeakIcon" Glyph="&#xE767;" FontSize="14" />
+                                </Button>
+                                <Button x:Name="PopupClearTextBtn" Width="30" Height="30" Padding="0"
+                                        AutomationProperties.Name="Clear source text" ToolTipService.ToolTip="Clear">
+                                    <FontIcon Glyph="&#xE711;" FontSize="14" />
                                 </Button>
                             </StackPanel>
                         </Grid>
+                    </Border>
+                    <Border x:Name="PopupResultCard" Grid.Row="1" Grid.Column="0"
+                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
+                            CornerRadius="8" Padding="10">
+                        <Grid RowSpacing="5">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <StackPanel Spacing="3">
+                                <Grid ColumnSpacing="10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="PopupResultHeaderTextBlock" Text="Translation" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="PopupResultStatus" Grid.Column="1" TextWrapping="Wrap" MaxLines="3" VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis" FontSize="12"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.LiveSetting="Polite" />
+                                </Grid>
+                                <RadioButtons x:Name="PopupResultProviderSelector" MaxColumns="3" HorizontalAlignment="Stretch"
+                                              AutomationProperties.Name="Translation provider" Visibility="Collapsed" />
+                            </StackPanel>
+                            <TextBox x:Name="PopupResultTextBlock" Grid.Row="1" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
+                                     ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollMode="Auto"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.HorizontalScrollMode="Disabled"
+                                     VerticalAlignment="Stretch" VerticalContentAlignment="Top" MinHeight="0"
+                                     BorderThickness="0" Background="Transparent" Padding="0,0,0,38" FontSize="14"
+                                     AutomationProperties.Name="Translation result" PlaceholderText="Translation will appear here..." />
+                            <StackPanel Grid.Row="1" Canvas.ZIndex="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                        Margin="0,0,14,4" Spacing="3" Background="{ThemeResource SolidBackgroundFillColorSecondaryBrush}">
+                                <Button x:Name="PopupSpeakBtn" Width="30" Height="30" Padding="0" IsEnabled="False"
+                                        AutomationProperties.Name="Speak translation" ToolTipService.ToolTip="Listen (TTS)">
+                                    <FontIcon x:Name="PopupSpeakResultIcon" Glyph="&#xE767;" FontSize="14" />
+                                </Button>
+                                <Button x:Name="PopupReplaceBtn" Width="30" Height="30" Padding="0" IsEnabled="False"
+                                        AutomationProperties.Name="Replace selected text" ToolTipService.ToolTip="Replace selected text in active window">
+                                    <FontIcon Glyph="&#xE8B1;" FontSize="14" />
+                                </Button>
+                                <Button x:Name="PopupCopyResultBtn" Width="30" Height="30" Padding="0" IsEnabled="False"
+                                        AutomationProperties.Name="Copy translation" ToolTipService.ToolTip="Copy translation">
+                                    <FontIcon Glyph="&#xE8C8;" FontSize="14" />
+                                </Button>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                </Grid>
 
-                        <!-- Editable Multiline Input -->
-                        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-                            <TextBox x:Name="PopupSourceTextBox" AcceptsReturn="True" TextWrapping="Wrap"
-                                     BorderThickness="0" Background="Transparent" Padding="0" FontSize="13"
-                                     PlaceholderText="Enter or paste text to translate..." />
-                        </ScrollViewer>
-                    </Grid>
-                </Border>
-
-                <!-- Translate Action Button -->
-                <Button x:Name="PopupTranslateActionBtn" Grid.Row="2" Style="{StaticResource AccentButtonStyle}"
-                        HorizontalAlignment="Stretch" Height="32" CornerRadius="5" Margin="0,0,0,6">
-                    <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center">
-                        <FontIcon Glyph="&#xE774;" FontSize="13" Foreground="White" />
-                        <TextBlock x:Name="PopupTranslateActionText" Text="Translate" FontSize="13" FontWeight="SemiBold" Foreground="White" />
-                    </StackPanel>
-                </Button>
-
-                <!-- Result Area Card -->
-                <Border Grid.Row="3" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
-                        CornerRadius="7" Padding="10,6,10,6">
-                    <Grid>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="*" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
-
-                        <!-- Multiline Result Output -->
-                        <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto">
-                            <TextBox x:Name="PopupResultTextBlock" TextWrapping="Wrap" AcceptsReturn="True"
-                                     IsReadOnly="True" BorderThickness="0" Background="Transparent" Padding="0"
-                                     FontSize="13" PlaceholderText="Translation will appear here..." />
-                        </ScrollViewer>
-
-                        <!-- Bottom Result Actions: TTS, Replace Source Text, Copy -->
-                        <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="4" Margin="0,4,0,0">
-                            <!-- Speak TTS -->
-                            <Button x:Name="PopupSpeakBtn" Width="26" Height="26" CornerRadius="4"
-                                    Padding="0" Background="Transparent" BorderThickness="0" ToolTipService.ToolTip="Listen (TTS)">
-                                <FontIcon x:Name="PopupSpeakResultIcon" Glyph="&#xE767;" FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                            </Button>
-                            <!-- Replace Source Text (icon-only, adjacent to Copy) -->
-                            <Button x:Name="PopupReplaceBtn" Width="26" Height="26" CornerRadius="4"
-                                    Padding="0" Background="Transparent" BorderThickness="0"
-                                    IsEnabled="False" ToolTipService.ToolTip="Replace selected text in active window">
-                                <FontIcon Glyph="&#xE8B1;" FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                            </Button>
-                            <!-- Copy Translation -->
-                            <Button x:Name="PopupCopyResultBtn" Width="26" Height="26" CornerRadius="4"
-                                    Padding="0" Background="Transparent" BorderThickness="0" ToolTipService.ToolTip="Copy translation">
-                                <FontIcon Glyph="&#xE8C8;" FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                            </Button>
-                        </StackPanel>
-                    </Grid>
-                </Border>
             </Grid>
 
             <!-- 2B. Inline History View -->
@@ -222,83 +312,6 @@
                     <Button x:Name="PopupHistoryClearBtn" Height="28" CornerRadius="4" FontSize="11" Content="Clear" />
                 </StackPanel>
             </Grid>
-        </Grid>
-
-        <!-- 3. Bottom Toolbar: Left: Google | Yandex; Right: History | Settings -->
-        <Grid Grid.Row="3">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-
-            <!-- Left: Google & Yandex Buttons (Icon + Service Name) -->
-            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6">
-                <!-- Google Button -->
-                <Button x:Name="PopupServiceGoogleBtn" Height="32" CornerRadius="5" Padding="8,0,10,0"
-                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                        BorderBrush="#2563EB" BorderThickness="1.5" ToolTipService.ToolTip="Google Translate">
-                    <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                        <!-- Proper Viewbox avoiding any clipping -->
-                        <Viewbox Width="16" Height="16" Stretch="Uniform" VerticalAlignment="Center">
-                            <Canvas Width="18" Height="18">
-                                <Path Fill="#4285F4" Data="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.717v2.258h2.908c1.702-1.567 2.684-3.874 2.684-6.616z" />
-                                <Path Fill="#34A853" Data="M9 18c2.43 0 4.467-.806 5.956-2.184l-2.908-2.258c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332C2.438 15.983 5.482 18 9 18z" />
-                                <Path Fill="#FBBC05" Data="M3.964 10.707c-.18-.54-.282-1.117-.282-1.707s.102-1.167.282-1.707V4.961H.957C.347 6.173 0 7.547 0 9s.347 2.827.957 4.039l3.007-2.332z" />
-                                <Path Fill="#EA4335" Data="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0 5.482 0 2.438 2.017.957 4.961L3.964 7.293C4.672 5.166 6.656 3.58 9 3.58z" />
-                            </Canvas>
-                        </Viewbox>
-                        <TextBlock x:Name="PopupServiceGoogleText" Text="Google" FontSize="12" FontWeight="Medium" VerticalAlignment="Center" />
-                    </StackPanel>
-                </Button>
-
-                <!-- Yandex Button -->
-                <Button x:Name="PopupServiceYandexBtn" Height="32" CornerRadius="5" Padding="8,0,10,0"
-                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
-                        ToolTipService.ToolTip="Yandex Translate">
-                    <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                        <Border CornerRadius="8" Background="#FC3F1D" Width="16" Height="16" VerticalAlignment="Center">
-                            <Path Fill="White" Width="8" Height="10" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                  Data="M7.7 0H4.3C2 0 .4 1.5.4 3.6c0 1.9 1 3.1 2.5 3.7L.2 12.3h2.3l2.5-4.7h.8v4.7h2v-12h-.1zm-2 5.6H4.2c-1.1 0-1.9-.7-1.9-1.9 0-1.2.8-1.9 1.9-1.9h1.5v3.8z" />
-                        </Border>
-                        <TextBlock x:Name="PopupServiceYandexText" Text="Yandex" FontSize="12" FontWeight="Medium" VerticalAlignment="Center" />
-                    </StackPanel>
-                </Button>
-
-                <!-- DeepL Button -->
-                <Button x:Name="PopupServiceDeepLBtn" Height="32" CornerRadius="5" Padding="8,0,10,0"
-                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
-                        ToolTipService.ToolTip="DeepL Web Translation — Experimental">
-                    <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                        <Border CornerRadius="3" Background="#0F2B46" Width="16" Height="16" VerticalAlignment="Center">
-                            <Path Fill="White" Width="9" Height="10" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                  Data="M3.8 1.5C2.5 1.5 1.5 2.5 1.5 3.8v8.4c0 1.3 1 2.3 2.3 2.3h3.5c4.1 0 7.2-2.9 7.2-7s-3.1-7-7.2-7H3.8zm2.4 3.4h1.1c2.3 0 4.1 1.6 4.1 3.6s-1.8 3.6-4.1 3.6H6.2V4.9z" />
-                        </Border>
-                        <TextBlock x:Name="PopupServiceDeepLText" Text="DeepL" FontSize="12" FontWeight="Medium" VerticalAlignment="Center" />
-                    </StackPanel>
-                </Button>
-            </StackPanel>
-
-            <!-- Spacer column (Grid.Column 1) -->
-
-            <!-- Right: History & Settings Buttons (icon-only, aligned to right edge of text cards) -->
-            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
-                <Button x:Name="PopupHistoryBtn" Width="32" Height="32" CornerRadius="5"
-                        Padding="0" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
-                        ToolTipService.ToolTip="Translation history">
-                    <FontIcon x:Name="PopupHistoryBtnIcon" Glyph="&#xE81C;" FontSize="13" />
-                </Button>
-
-                <Button x:Name="PopupSettingsBtn" Width="32" Height="32" CornerRadius="5"
-                        Padding="0" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
-                        ToolTipService.ToolTip="Settings">
-                    <FontIcon Glyph="&#xE713;" FontSize="13" />
-                </Button>
-            </StackPanel>
         </Grid>
     </Grid>
 </Window>

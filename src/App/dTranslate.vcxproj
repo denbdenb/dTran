@@ -116,6 +116,7 @@
     <ClInclude Include="..\Windows\ClipboardHelper.h" />
     <ClInclude Include="..\Windows\SelectionCapture.h" />
     <ClInclude Include="..\Windows\WindowsIntegration.h" />
+    <ClInclude Include="..\Windows\HotkeyRegistration.h" />
     <ClInclude Include="..\Networking\HttpClient.h" />
     <ClInclude Include="..\Networking\UrlEncoder.h" />
     <ClInclude Include="..\Storage\SettingsManager.h" />

@@ -16,7 +16,7 @@ namespace winrt::dTranslate::implementation
         static App* CurrentApp();
 
         void ShowOrActivateSettings();
-        void ShowOrActivateQuickPopup(std::wstring const& text = L"", HWND sourceHwnd = nullptr, bool hasSelection = false);
+        void ShowOrActivateQuickPopup(std::wstring const& text = L"", HWND sourceHwnd = nullptr, bool hasSelection = false, bool fromClipboard = false);
         void StartScreenOcr();
 
     private:

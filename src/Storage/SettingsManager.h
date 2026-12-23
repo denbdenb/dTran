@@ -3,6 +3,8 @@
 #include <filesystem>
 #include <functional>
 #include <map>
+#include <mutex>
+#include <cstdint>
 
 #include <winrt/Windows.Foundation.h>
 
@@ -23,16 +25,17 @@ namespace dTranslate::Storage
         std::wstring sourceLanguage{ L"auto" };
         std::wstring targetLanguage{ L"ru" };
         int primaryService{ 0 }; // 0 = Google, 1 = Yandex, 2 = DeepL
-        std::wstring theme{ L"Default" }; // Default, Light, Dark
+        std::wstring theme{ L"System" }; // System, Light, Dark
         std::wstring appLanguage{ L"en" }; // "en" or "ru"
         bool autoStart{ false };
         bool closeToTray{ true };
         std::wstring translateSelectedHotkey{ L"Ctrl+Alt+T" };
         std::wstring ocrHotkey{ L"Ctrl+Alt+O" };
         bool compareTranslations{ false };
+        bool saveHistory{ true };
         bool enableExperimentalDeepL{ true }; // Feature flag: allow disabling DeepL experimental provider
 
-        // Window geometry persistence for QuickPopup
+        // QuickPopup size in device-independent pixels (96 DPI).
         int quickPopupWidth{ 460 };
         int quickPopupHeight{ 460 };
     };
@@ -43,10 +46,12 @@ namespace dTranslate::Storage
     {
     public:
         static SettingsManager& Instance();
+        explicit SettingsManager(std::filesystem::path settingsFile);
 
-        AppSettings const& GetSettings() const { return m_settings; }
-        void UpdateSettings(AppSettings const& newSettings);
-        void Save();
+        AppSettings GetSettings() const;
+        bool UpdateSettings(AppSettings const& newSettings);
+        void UpdateAutoStart(bool enabled);
+        bool Save();
         void Load();
 
         void RegisterObserver(uintptr_t key, SettingsObserver observer);
@@ -63,7 +68,12 @@ namespace dTranslate::Storage
 
     private:
         SettingsManager();
+        std::filesystem::path m_settingsFile;
         AppSettings m_settings;
         std::map<uintptr_t, SettingsObserver> m_observers;
+        mutable std::mutex m_stateMutex;
+        std::mutex m_fileMutex;
+        uint64_t m_revision{ 0 };
+        uint64_t m_savedRevision{ 0 };
     };
 }

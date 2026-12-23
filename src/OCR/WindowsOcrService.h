@@ -1,17 +1,28 @@
 #pragma once
 #include <string>
+#include <utility>
 #include <functional>
 #include <vector>
 #include <winrt/Microsoft.UI.Dispatching.h>
 
 namespace dTranslate::OCR
 {
+    enum class OcrStatus { Error, Empty, Success };
+
     struct OcrResult
     {
-        bool success{ false };
+        OcrStatus status{ OcrStatus::Error };
         std::wstring text;
         std::wstring errorMessage;
         bool missingLanguagePack{ false };
+
+        void SetRecognizedText(std::wstring recognizedText)
+        {
+            text = std::move(recognizedText);
+            errorMessage.clear();
+            missingLanguagePack = false;
+            status = text.empty() ? OcrStatus::Empty : OcrStatus::Success;
+        }
     };
 
     class WindowsOcrService

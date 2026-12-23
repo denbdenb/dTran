@@ -55,6 +55,12 @@ namespace dTranslate::Windows
             return false;
         }
 
+        if (AddClipboardFormatListener(m_hWnd))
+        {
+            m_copyHook = SetWindowsHookExW(WH_KEYBOARD_LL, CopyKeyProc, GetModuleHandleW(nullptr), 0);
+            if (!m_copyHook) RemoveClipboardFormatListener(m_hWnd);
+        }
+
         bool trayOk = SetupTrayIcon();
         LogDebug(L"SetupTrayIcon result: %d", trayOk ? 1 : 0);
         bool hotkeyOk = RegisterHotkeys();
@@ -79,9 +85,66 @@ namespace dTranslate::Windows
 
         if (m_hWnd != nullptr)
         {
+            if (m_copyHook)
+            {
+                UnhookWindowsHookEx(m_copyHook);
+                m_copyHook = nullptr;
+                RemoveClipboardFormatListener(m_hWnd);
+            }
             DestroyWindow(m_hWnd);
             m_hWnd = nullptr;
         }
+    }
+
+    LRESULT CALLBACK WindowsIntegration::CopyKeyProc(int code, WPARAM wParam, LPARAM lParam)
+    {
+        auto& self = Instance();
+        if (code == HC_ACTION && (wParam == WM_KEYDOWN || wParam == WM_SYSKEYDOWN))
+        {
+            auto const& key = *reinterpret_cast<KBDLLHOOKSTRUCT const*>(lParam);
+            if (key.vkCode == 'C' && !(key.flags & LLKHF_INJECTED) &&
+                (GetAsyncKeyState(VK_CONTROL) & 0x8000) && !(GetAsyncKeyState(VK_MENU) & 0x8000) &&
+                !(GetAsyncKeyState(VK_SHIFT) & 0x8000))
+            {
+                HWND foreground = GetForegroundWindow();
+                DWORD process = 0;
+                if (foreground && GetWindowThreadProcessId(foreground, &process) && process != GetCurrentProcessId())
+                {
+                    self.m_copyWindow = foreground;
+                    self.m_copyProcess = process;
+                    self.m_copySequence = GetClipboardSequenceNumber();
+                    self.m_copyDeadline = GetTickCount64() + 1500;
+                }
+            }
+        }
+        return CallNextHookEx(self.m_copyHook, code, wParam, lParam);
+    }
+
+    void WindowsIntegration::OnClipboardUpdated()
+    {
+        if (!m_copyWindow || GetTickCount64() > m_copyDeadline ||
+            GetForegroundWindow() != m_copyWindow)
+        {
+            m_copyWindow = nullptr;
+            return;
+        }
+        if (GetClipboardSequenceNumber() == m_copySequence) return;
+        DWORD owner = 0;
+        HWND ownerWindow = GetClipboardOwner();
+        if (!ownerWindow || !GetWindowThreadProcessId(ownerWindow, &owner) || owner != m_copyProcess) return;
+
+        auto sequence = GetClipboardSequenceNumber();
+        auto copied = ClipboardHelper::GetText();
+        if (GetClipboardSequenceNumber() != sequence) return;
+        // Consume the physical copy once, before any UI or application callbacks.
+        m_copyWindow = nullptr;
+        if (copied.empty() || !m_onCopiedText) return;
+        auto selection = SelectionCapture::InspectSelection();
+        // The physical Ctrl+C and the clipboard owner establish the captured
+        // text. Some browser UIA ranges normalize or omit selection text.
+        // Replacement revalidates the exact selection before sending input.
+        bool editable = selection.editableTarget && selection.targetHwnd;
+        m_onCopiedText(copied, editable ? selection.targetHwnd : nullptr, editable);
     }
 
     bool WindowsIntegration::CreateMessageWindow()
@@ -354,39 +417,50 @@ namespace dTranslate::Windows
         std::wstring const& ocrKey,
         std::wstring& outError)
     {
-        if (m_hWnd == nullptr) return false;
-
-        UnregisterHotkeys();
-
-        UINT mod1 = 0, vk1 = 0;
-        UINT mod2 = 0, vk2 = 0;
-
-        if (!ParseHotkey(selectionKey, mod1, vk1))
+        outError.clear();
+        if (!m_hWnd)
         {
-            mod1 = MOD_CONTROL | MOD_ALT;
-            vk1 = 'T';
+            outError = L"Hotkey registration window unavailable.";
+            return false;
         }
-        if (!ParseHotkey(ocrKey, mod2, vk2))
+        UINT modifiers[2]{}, keys[2]{};
+        std::wstring const* names[]{ &selectionKey, &ocrKey };
+        for (int i = 0; i < 2; ++i)
         {
-            mod2 = MOD_CONTROL | MOD_ALT;
-            vk2 = 'O';
+            if (!ParseHotkey(*names[i], modifiers[i], keys[i]))
+            {
+                outError = L"Invalid shortcut: " + *names[i];
+                return false;
+            }
+        }
+        if (modifiers[0] == modifiers[1] && keys[0] == keys[1])
+        {
+            outError = L"The shortcuts must be different.";
+            return false;
         }
 
-        bool ok1 = RegisterHotKey(m_hWnd, HOTKEY_ID_SELECTION, mod1, vk1) != FALSE;
-        bool ok2 = RegisterHotKey(m_hWnd, HOTKEY_ID_OCR, mod2, vk2) != FALSE;
-
-        if (!ok1) outError = L"Conflict: " + selectionKey + L" is in use by another application.";
-        else if (!ok2) outError = L"Conflict: " + ocrKey + L" is in use by another application.";
-
-        return ok1 && ok2;
+        DWORD error{};
+        size_t failedAction{};
+        std::array<HotkeyChord, 2> desired{{ {modifiers[0], keys[0]}, {modifiers[1], keys[1]} }};
+        bool ok = m_hotkeys.Apply(desired,
+            [this](int id, HotkeyChord chord) -> DWORD
+            {
+                return RegisterHotKey(m_hWnd, id, chord.modifiers, chord.key) ? ERROR_SUCCESS : GetLastError();
+            },
+            [this](int id) -> DWORD { return UnregisterHotKey(m_hWnd, id) ? ERROR_SUCCESS : GetLastError(); }, failedAction, error);
+        if (!ok)
+        {
+            outError = *names[failedAction] + L": Windows error " + std::to_wstring(error);
+            if (error == ERROR_HOTKEY_ALREADY_REGISTERED) outError += L" (shortcut already in use)";
+        }
+        return ok;
     }
 
     void WindowsIntegration::UnregisterHotkeys()
     {
         if (m_hWnd != nullptr)
         {
-            UnregisterHotKey(m_hWnd, HOTKEY_ID_SELECTION);
-            UnregisterHotKey(m_hWnd, HOTKEY_ID_OCR);
+            m_hotkeys.Clear([this](int id) -> DWORD { return UnregisterHotKey(m_hWnd, id) ? ERROR_SUCCESS : GetLastError(); });
         }
     }
 
@@ -395,7 +469,20 @@ namespace dTranslate::Windows
         // Capture text from currently focused app
         auto cap = SelectionCapture::CaptureSelectedText(true);
 
-        if (cap.text.empty())
+        auto& loc = dTranslate::Storage::LocalizationManager::Instance();
+        bool russian = loc.GetCurrentLanguage() == L"ru";
+        auto message = ClipboardStatusMessage(cap.clipboardStatus, russian);
+        auto inputMessage = SelectionInputMessage(cap.inputStatus, russian);
+        if (!inputMessage.empty())
+        {
+            if (!message.empty()) message += L"\n";
+            message += inputMessage;
+        }
+        if (!message.empty())
+        {
+            MessageBoxW(nullptr, message.c_str(), loc.Get(L"AppTitle").c_str(), MB_OK | MB_ICONWARNING);
+        }
+        else if (cap.text.empty())
         {
             // Fallback: check current clipboard text
             cap.text = ClipboardHelper::GetText();
@@ -566,12 +653,16 @@ namespace dTranslate::Windows
             }
             return 0;
 
+        case WM_CLIPBOARDUPDATE:
+            pThis->OnClipboardUpdated();
+            return 0;
+
         case WM_HOTKEY:
-            if (wParam == HOTKEY_ID_SELECTION)
+            if (pThis->m_hotkeys.Matches(0, wParam, lParam))
             {
                 pThis->TriggerTranslateSelection();
             }
-            else if (wParam == HOTKEY_ID_OCR)
+            else if (pThis->m_hotkeys.Matches(1, wParam, lParam))
             {
                 if (pThis->m_onScreenOcr)
                 {

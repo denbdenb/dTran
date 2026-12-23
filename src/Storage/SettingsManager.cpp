@@ -3,6 +3,7 @@
 #include "LocalizationManager.h"
 #include <fstream>
 #include <sstream>
+#include <stdexcept>
 #include <vector>
 #include <string_view>
 #include <winrt/Windows.Data.Json.h>
@@ -23,7 +24,11 @@ namespace dTranslate::Storage
 
     SettingsManager& SettingsManager::Instance()
     {
+#ifdef DTRAN_TEST_RUNNER
+        static SettingsManager instance(GetAppDataPath() / L"settings.json");
+#else
         static SettingsManager instance;
+#endif
         return instance;
     }
 
@@ -91,16 +96,28 @@ namespace dTranslate::Storage
     }
 
     SettingsManager::SettingsManager()
+        : SettingsManager(GetAppDataPath() / L"settings.json")
     {
-        m_settings.appLanguage = DetectDefaultSystemLanguage();
-        Load();
         CleanupStaleRegistryEntries();
         // Synchronize in-memory setting with real Windows startup registration
         m_settings.autoStart = IsStartWithWindowsEnabled();
     }
 
+    SettingsManager::SettingsManager(std::filesystem::path settingsFile)
+        : m_settingsFile(std::move(settingsFile))
+    {
+        m_settings.appLanguage = DetectDefaultSystemLanguage();
+        Load();
+    }
+
     std::filesystem::path SettingsManager::GetAppDataPath()
     {
+#ifdef DTRAN_TEST_RUNNER
+        wchar_t testPath[MAX_PATH]{};
+        auto length = GetEnvironmentVariableW(L"DTRAN_TEST_STORAGE", testPath, MAX_PATH);
+        if (length == 0 || length >= MAX_PATH) throw std::runtime_error("Isolated test storage required");
+        return std::filesystem::path(testPath);
+#else
         wchar_t localAppData[MAX_PATH] = {};
         if (SUCCEEDED(SHGetFolderPathW(nullptr, CSIDL_LOCAL_APPDATA, nullptr, 0, localAppData)))
         {
@@ -110,6 +127,7 @@ namespace dTranslate::Storage
             return p;
         }
         return std::filesystem::current_path();
+#endif
     }
 
     void SettingsManager::CleanupStaleRegistryEntries()
@@ -248,8 +266,7 @@ namespace dTranslate::Storage
             bool ok = (state == WindowsStartupState::Enabled || state == WindowsStartupState::EnabledByPolicy ||
                       (!enable && state == WindowsStartupState::Disabled));
             auto& inst = Instance();
-            inst.m_settings.autoStart = (state == WindowsStartupState::Enabled || state == WindowsStartupState::EnabledByPolicy);
-            inst.Save();
+            inst.UpdateAutoStart(state == WindowsStartupState::Enabled || state == WindowsStartupState::EnabledByPolicy);
             return ok;
         }
         catch (...)
@@ -259,120 +276,205 @@ namespace dTranslate::Storage
         }
     }
 
+    AppSettings SettingsManager::GetSettings() const
+    {
+        std::lock_guard lock(m_stateMutex);
+        return m_settings;
+    }
+
     void SettingsManager::RegisterObserver(uintptr_t key, SettingsObserver observer)
     {
-        m_observers[key] = observer;
+        std::lock_guard lock(m_stateMutex);
+        m_observers[key] = std::move(observer);
     }
 
     void SettingsManager::UnregisterObserver(uintptr_t key)
     {
+        std::lock_guard lock(m_stateMutex);
         m_observers.erase(key);
     }
 
-    void SettingsManager::UpdateSettings(AppSettings const& newSettings)
+    bool SettingsManager::UpdateSettings(AppSettings const& newSettings)
     {
-        m_settings = newSettings;
-        Save();
-        for (auto const& [key, cb] : m_observers)
+        auto snapshot = newSettings;
+        if (snapshot.theme != L"Light" && snapshot.theme != L"Dark") snapshot.theme = L"System";
+        if (snapshot.primaryService < 0 || snapshot.primaryService > (snapshot.enableExperimentalDeepL ? 2 : 1)) snapshot.primaryService = 0;
+        std::map<uintptr_t, SettingsObserver> observers;
+        AppSettings previous;
+        uint64_t revision;
         {
-            if (cb)
+            std::lock_guard lock(m_stateMutex);
+            previous = m_settings;
+            m_settings = snapshot;
+            revision = ++m_revision;
+            observers = m_observers;
+        }
+        if (!Save())
+        {
+            std::lock_guard lock(m_stateMutex);
+            if (m_revision == revision)
             {
-                cb(m_settings);
+                m_settings = std::move(previous);
+                ++m_revision;
             }
+            return false;
+        }
+        for (auto const& [key, cb] : observers)
+        {
+            if (cb) cb(snapshot);
+        }
+        return true;
+    }
+
+    void SettingsManager::UpdateAutoStart(bool enabled)
+    {
+        AppSettings snapshot;
+        std::map<uintptr_t, SettingsObserver> observers;
+        {
+            std::lock_guard lock(m_stateMutex);
+            m_settings.autoStart = enabled;
+            ++m_revision;
+            snapshot = m_settings;
+            observers = m_observers;
+        }
+        Save();
+        for (auto const& [key, cb] : observers)
+        {
+            if (cb) cb(snapshot);
         }
     }
 
-    void SettingsManager::Save()
+    bool SettingsManager::Save()
     {
+        std::lock_guard fileLock(m_fileMutex);
         try
         {
-            auto path = GetAppDataPath() / L"settings.json";
-            JsonObject root;
-            root.SetNamedValue(L"sourceLanguage", JsonValue::CreateStringValue(m_settings.sourceLanguage));
-            root.SetNamedValue(L"targetLanguage", JsonValue::CreateStringValue(m_settings.targetLanguage));
-            root.SetNamedValue(L"primaryService", JsonValue::CreateNumberValue(m_settings.primaryService));
-            root.SetNamedValue(L"theme", JsonValue::CreateStringValue(m_settings.theme));
-            root.SetNamedValue(L"appLanguage", JsonValue::CreateStringValue(m_settings.appLanguage));
-            root.SetNamedValue(L"autoStart", JsonValue::CreateBooleanValue(m_settings.autoStart));
-            root.SetNamedValue(L"closeToTray", JsonValue::CreateBooleanValue(m_settings.closeToTray));
-            root.SetNamedValue(L"translateSelectedHotkey", JsonValue::CreateStringValue(m_settings.translateSelectedHotkey));
-            root.SetNamedValue(L"ocrHotkey", JsonValue::CreateStringValue(m_settings.ocrHotkey));
-            root.SetNamedValue(L"compareTranslations", JsonValue::CreateBooleanValue(m_settings.compareTranslations));
-            root.SetNamedValue(L"enableExperimentalDeepL", JsonValue::CreateBooleanValue(m_settings.enableExperimentalDeepL));
-            root.SetNamedValue(L"quickPopupWidth", JsonValue::CreateNumberValue(m_settings.quickPopupWidth));
-            root.SetNamedValue(L"quickPopupHeight", JsonValue::CreateNumberValue(m_settings.quickPopupHeight));
-
-            std::wstring jsonStr = root.Stringify().c_str();
-            std::wofstream file(path, std::ios::trunc);
-            if (file.is_open())
+            AppSettings settings;
+            uint64_t revision;
             {
-                file << jsonStr;
+                std::lock_guard lock(m_stateMutex);
+                settings = m_settings;
+                revision = m_revision;
             }
+            auto const& path = m_settingsFile;
+            JsonObject root;
+            root.SetNamedValue(L"sourceLanguage", JsonValue::CreateStringValue(settings.sourceLanguage));
+            root.SetNamedValue(L"targetLanguage", JsonValue::CreateStringValue(settings.targetLanguage));
+            root.SetNamedValue(L"primaryService", JsonValue::CreateNumberValue(settings.primaryService));
+            root.SetNamedValue(L"theme", JsonValue::CreateStringValue(settings.theme));
+            root.SetNamedValue(L"appLanguage", JsonValue::CreateStringValue(settings.appLanguage));
+            root.SetNamedValue(L"autoStart", JsonValue::CreateBooleanValue(settings.autoStart));
+            root.SetNamedValue(L"closeToTray", JsonValue::CreateBooleanValue(settings.closeToTray));
+            root.SetNamedValue(L"translateSelectedHotkey", JsonValue::CreateStringValue(settings.translateSelectedHotkey));
+            root.SetNamedValue(L"ocrHotkey", JsonValue::CreateStringValue(settings.ocrHotkey));
+            root.SetNamedValue(L"compareTranslations", JsonValue::CreateBooleanValue(settings.compareTranslations));
+            root.SetNamedValue(L"saveHistory", JsonValue::CreateBooleanValue(settings.saveHistory));
+            root.SetNamedValue(L"enableExperimentalDeepL", JsonValue::CreateBooleanValue(settings.enableExperimentalDeepL));
+            root.SetNamedValue(L"quickPopupWidth", JsonValue::CreateNumberValue(settings.quickPopupWidth));
+            root.SetNamedValue(L"quickPopupHeight", JsonValue::CreateNumberValue(settings.quickPopupHeight));
+
+            auto jsonStr = winrt::to_string(root.Stringify());
+            auto temporaryPath = path;
+            temporaryPath += L".tmp";
+            std::ofstream file(temporaryPath, std::ios::binary | std::ios::trunc);
+            file << jsonStr;
+            file.close();
+            if (!file || !MoveFileExW(temporaryPath.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+            {
+                std::error_code ignored;
+                std::filesystem::remove(temporaryPath, ignored);
+                OutputDebugStringW(L"[dTran] Failed to save SettingsManager.\n");
+                return false;
+            }
+            std::lock_guard lock(m_stateMutex);
+            m_savedRevision = revision;
+            return true;
         }
         catch (...)
         {
-            // Silently handle save failure
+            OutputDebugStringW(L"[dTran] Failed to save SettingsManager.\n");
+            return false;
         }
     }
 
     void SettingsManager::Load()
     {
+        std::lock_guard fileLock(m_fileMutex);
+        AppSettings settings;
+        uint64_t revision;
+        {
+            std::lock_guard lock(m_stateMutex);
+            settings = m_settings;
+            revision = m_revision;
+            if (revision != m_savedRevision) return; // Never reload over unsaved changes.
+        }
         try
         {
-            auto path = GetAppDataPath() / L"settings.json";
+            auto const& path = m_settingsFile;
             if (!std::filesystem::exists(path))
             {
                 return;
             }
 
-            std::wifstream file(path);
+            std::ifstream file(path, std::ios::binary);
             if (!file.is_open())
             {
                 return;
             }
 
-            std::wstringstream buffer;
+            std::stringstream buffer;
             buffer << file.rdbuf();
-            std::wstring jsonStr = buffer.str();
+            auto jsonStr = buffer.str();
             if (jsonStr.empty()) return;
 
             JsonObject root;
-            if (JsonObject::TryParse(jsonStr, root))
+            if (JsonObject::TryParse(winrt::to_hstring(jsonStr), root))
             {
                 if (root.HasKey(L"sourceLanguage"))
-                    m_settings.sourceLanguage = root.GetNamedString(L"sourceLanguage").c_str();
+                    settings.sourceLanguage = root.GetNamedString(L"sourceLanguage").c_str();
                 if (root.HasKey(L"targetLanguage"))
-                    m_settings.targetLanguage = root.GetNamedString(L"targetLanguage").c_str();
+                    settings.targetLanguage = root.GetNamedString(L"targetLanguage").c_str();
                 if (root.HasKey(L"primaryService"))
-                    m_settings.primaryService = static_cast<int>(root.GetNamedNumber(L"primaryService"));
+                    settings.primaryService = static_cast<int>(root.GetNamedNumber(L"primaryService"));
                 if (root.HasKey(L"theme"))
-                    m_settings.theme = root.GetNamedString(L"theme").c_str();
+                    settings.theme = root.GetNamedString(L"theme").c_str();
                 if (root.HasKey(L"appLanguage"))
                 {
                     std::wstring loadedLang = root.GetNamedString(L"appLanguage").c_str();
                     if (LocalizationManager::IsValidLanguage(loadedLang))
                     {
-                        m_settings.appLanguage = loadedLang;
+                        settings.appLanguage = loadedLang;
                     }
                 }
                 if (root.HasKey(L"autoStart"))
-                    m_settings.autoStart = root.GetNamedBoolean(L"autoStart");
+                    settings.autoStart = root.GetNamedBoolean(L"autoStart");
                 if (root.HasKey(L"closeToTray"))
-                    m_settings.closeToTray = root.GetNamedBoolean(L"closeToTray");
+                    settings.closeToTray = root.GetNamedBoolean(L"closeToTray");
                 if (root.HasKey(L"translateSelectedHotkey"))
-                    m_settings.translateSelectedHotkey = root.GetNamedString(L"translateSelectedHotkey").c_str();
+                    settings.translateSelectedHotkey = root.GetNamedString(L"translateSelectedHotkey").c_str();
                 else if (root.HasKey(L"globalHotkey"))
-                    m_settings.translateSelectedHotkey = root.GetNamedString(L"globalHotkey").c_str();
+                    settings.translateSelectedHotkey = root.GetNamedString(L"globalHotkey").c_str();
                 if (root.HasKey(L"ocrHotkey"))
-                    m_settings.ocrHotkey = root.GetNamedString(L"ocrHotkey").c_str();
+                    settings.ocrHotkey = root.GetNamedString(L"ocrHotkey").c_str();
                 if (root.HasKey(L"compareTranslations"))
-                    m_settings.compareTranslations = root.GetNamedBoolean(L"compareTranslations");
+                    settings.compareTranslations = root.GetNamedBoolean(L"compareTranslations");
+                if (root.HasKey(L"saveHistory"))
+                    settings.saveHistory = root.GetNamedBoolean(L"saveHistory");
                 if (root.HasKey(L"enableExperimentalDeepL"))
-                    m_settings.enableExperimentalDeepL = root.GetNamedBoolean(L"enableExperimentalDeepL");
+                    settings.enableExperimentalDeepL = root.GetNamedBoolean(L"enableExperimentalDeepL");
                 if (root.HasKey(L"quickPopupWidth"))
-                    m_settings.quickPopupWidth = static_cast<int>(root.GetNamedNumber(L"quickPopupWidth"));
+                    settings.quickPopupWidth = static_cast<int>(root.GetNamedNumber(L"quickPopupWidth"));
                 if (root.HasKey(L"quickPopupHeight"))
-                    m_settings.quickPopupHeight = static_cast<int>(root.GetNamedNumber(L"quickPopupHeight"));
+                    settings.quickPopupHeight = static_cast<int>(root.GetNamedNumber(L"quickPopupHeight"));
+
+                if (settings.theme != L"Light" && settings.theme != L"Dark") settings.theme = L"System";
+                if (settings.primaryService < 0 || settings.primaryService > (settings.enableExperimentalDeepL ? 2 : 1)) settings.primaryService = 0;
+                std::lock_guard lock(m_stateMutex);
+                if (m_revision == revision)
+                {
+                    m_settings = std::move(settings);
+                    m_savedRevision = ++m_revision;
+                }
             }
         }
         catch (...)

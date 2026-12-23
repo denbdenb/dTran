@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "TextChunker.h"
 #include <algorithm>
+#include <stdexcept>
 
 namespace dTranslate::Translation
 {
@@ -8,6 +9,7 @@ namespace dTranslate::Translation
         std::wstring_view text,
         std::wstring_view delim)
     {
+        if (delim.empty()) throw std::invalid_argument("Delimiter must not be empty");
         std::vector<std::pair<std::wstring, std::wstring>> parts;
         size_t start = 0;
         while (start < text.size())
@@ -289,6 +291,13 @@ namespace dTranslate::Translation
         while (pos < unitText.size())
         {
             size_t take = (std::min)(maxChunkSize, unitText.size() - pos);
+            if (pos + take < unitText.size() &&
+                unitText[pos + take - 1] >= 0xD800 && unitText[pos + take - 1] <= 0xDBFF &&
+                unitText[pos + take] >= 0xDC00 && unitText[pos + take] <= 0xDFFF)
+            {
+                if (take == 1) throw std::invalid_argument("Chunk size cannot fit a UTF-16 surrogate pair");
+                --take;
+            }
             std::wstring piece = unitText.substr(pos, take);
             pos += take;
             std::wstring pieceDelim = (pos >= unitText.size()) ? unitDelim : L"";
@@ -298,6 +307,7 @@ namespace dTranslate::Translation
 
     std::vector<ChunkPart> TextChunker::Split(std::wstring_view text, size_t maxChunkSize)
     {
+        if (maxChunkSize == 0) throw std::invalid_argument("Chunk size must be positive");
         if (text.empty())
         {
             return {};

@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "QuickPopupWindow.xaml.h"
+#include <winrt/Microsoft.UI.Xaml.Automation.h>
 #if __has_include("QuickPopupWindow.g.cpp")
 #include "QuickPopupWindow.g.cpp"
 #endif
@@ -16,7 +17,6 @@
 #include "../../Windows/WindowsIntegration.h"
 #include "../App/App.xaml.h"
 
-#include <winrt/Windows.ApplicationModel.DataTransfer.h>
 #include <winrt/Windows.System.h>
 #include <winrt/Microsoft.UI.Windowing.h>
 #include <winrt/Microsoft.UI.Xaml.Media.Imaging.h>
@@ -35,7 +35,6 @@ using namespace Microsoft::UI::Xaml;
 using namespace Microsoft::UI::Xaml::Controls;
 using namespace Microsoft::UI::Xaml::Input;
 using namespace Microsoft::UI::Xaml::Media;
-using namespace Windows::ApplicationModel::DataTransfer;
 using namespace Windows::System;
 using namespace ::dTranslate::Translation;
 using namespace ::dTranslate::Audio;
@@ -45,6 +44,12 @@ using namespace ::dTranslate::Windows;
 
 namespace winrt::dTranslate::implementation
 {
+    namespace
+    {
+        constexpr int MinimumPopupWidth = 800;
+        constexpr int MinimumPopupHeight = 480;
+    }
+
     QuickPopupWindow::QuickPopupWindow()
     {
         InitializeComponent();
@@ -78,8 +83,22 @@ namespace winrt::dTranslate::implementation
         }
 
         auto const& settings = SettingsManager::Instance().GetSettings();
-        int w = settings.quickPopupWidth > 350 ? settings.quickPopupWidth : 460;
-        int h = settings.quickPopupHeight > 350 ? settings.quickPopupHeight : 460;
+        UINT dpi = GetDpiForWindow(m_hwnd);
+        if (!dpi) dpi = 96;
+        m_minimumDpi = dpi;
+        int w = MulDiv((std::max)(MinimumPopupWidth, settings.quickPopupWidth), dpi, 96);
+        int h = MulDiv((std::max)(MinimumPopupHeight, settings.quickPopupHeight), dpi, 96);
+        MONITORINFO monitor{ sizeof(MONITORINFO) };
+        if (GetMonitorInfoW(MonitorFromWindow(m_hwnd, MONITOR_DEFAULTTONEAREST), &monitor))
+        {
+            w = (std::min)(w, static_cast<int>(monitor.rcWork.right - monitor.rcWork.left));
+            h = (std::min)(h, static_cast<int>(monitor.rcWork.bottom - monitor.rcWork.top));
+        }
+        if (auto presenter = AppWindow().Presenter().try_as<Microsoft::UI::Windowing::OverlappedPresenter>())
+        {
+            presenter.PreferredMinimumWidth(MulDiv(MinimumPopupWidth, dpi, 96));
+            presenter.PreferredMinimumHeight(MulDiv(MinimumPopupHeight, dpi, 96));
+        }
         AppWindow().Resize({ w, h });
 
         ExtendsContentIntoTitleBar(true);
@@ -88,22 +107,39 @@ namespace winrt::dTranslate::implementation
         // Intercept close button: Hide to tray instead of destroying
         AppWindow().Closing([this](auto&&, Microsoft::UI::Windowing::AppWindowClosingEventArgs const& args)
         {
-            args.Cancel(true);
-            AppWindow().Hide();
-            ::SetProcessWorkingSetSize(::GetCurrentProcess(), (SIZE_T)-1, (SIZE_T)-1);
+            if (SettingsManager::Instance().GetSettings().closeToTray)
+            {
+                args.Cancel(true);
+                HidePopup();
+            }
+            else InvalidateTranslation();
         });
 
         // Persist window size
         AppWindow().Changed([this](auto&& sender, Microsoft::UI::Windowing::AppWindowChangedEventArgs const& args)
         {
+            UINT dpi = GetDpiForWindow(m_hwnd);
+            if (!dpi) dpi = 96;
+            if (dpi != m_minimumDpi)
+            {
+                m_minimumDpi = dpi;
+                if (auto presenter = sender.Presenter().try_as<Microsoft::UI::Windowing::OverlappedPresenter>())
+                {
+                    presenter.PreferredMinimumWidth(MulDiv(MinimumPopupWidth, dpi, 96));
+                    presenter.PreferredMinimumHeight(MulDiv(MinimumPopupHeight, dpi, 96));
+                }
+            }
             if (args.DidSizeChange())
             {
                 auto size = sender.Size();
-                if (size.Width > 350 && size.Height > 350)
+                int width = MulDiv(size.Width, 96, dpi);
+                int height = MulDiv(size.Height, 96, dpi);
+                if (width >= MinimumPopupWidth && height >= MinimumPopupHeight)
                 {
                     auto s = SettingsManager::Instance().GetSettings();
-                    s.quickPopupWidth = size.Width;
-                    s.quickPopupHeight = size.Height;
+                    if (s.quickPopupWidth == width && s.quickPopupHeight == height) return;
+                    s.quickPopupWidth = width;
+                    s.quickPopupHeight = height;
                     SettingsManager::Instance().UpdateSettings(s);
                 }
             }
@@ -125,35 +161,43 @@ namespace winrt::dTranslate::implementation
 
         ApplyTheme(settings.theme);
 
-        SettingsManager::Instance().RegisterObserver(reinterpret_cast<uintptr_t>(this), [this](AppSettings const& s)
+        SettingsManager::Instance().RegisterObserver(reinterpret_cast<uintptr_t>(this),
+            [weak = get_weak(), dispatcher = DispatcherQueue()](AppSettings const&)
         {
-            DispatcherQueue().TryEnqueue([this, theme = s.theme, enableDeepL = s.enableExperimentalDeepL]()
+            dispatcher.TryEnqueue([weak]()
             {
-                ApplyTheme(theme);
-                if (!enableDeepL)
+                auto self = weak.get();
+                if (!self) return;
+                auto settings = SettingsManager::Instance().GetSettings();
+                self->ApplyTheme(settings.theme);
+                self->PopupCompareToggle().IsChecked(settings.compareTranslations);
+                if (self->m_defaultServiceIndex != settings.primaryService)
                 {
-                    PopupServiceDeepLBtn().Visibility(Visibility::Collapsed);
-                    if (m_selectedServiceIndex == 2)
-                    {
-                        SelectService(0);
-                    }
+                    self->m_defaultServiceIndex = settings.primaryService;
+                    self->SelectService(settings.primaryService);
                 }
-                else
+                ToolTipService::SetToolTip(self->PopupCompareToggle(), box_value(winrt::hstring(settings.enableExperimentalDeepL ? L"Google · Yandex · DeepL" : L"Google · Yandex")));
+                self->PopupServiceDeepLBtn().Visibility(settings.enableExperimentalDeepL
+                    ? Visibility::Visible : Visibility::Collapsed);
+                if (!settings.enableExperimentalDeepL && self->m_selectedServiceIndex == 2)
                 {
-                    PopupServiceDeepLBtn().Visibility(Visibility::Visible);
+                    self->SelectService(0);
                 }
             });
         });
 
-        LocalizationManager::Instance().RegisterObserver(reinterpret_cast<uintptr_t>(this), [this](std::wstring const&)
+        LocalizationManager::Instance().RegisterObserver(reinterpret_cast<uintptr_t>(this),
+            [weak = get_weak(), dispatcher = DispatcherQueue()](std::wstring const&)
         {
-            DispatcherQueue().TryEnqueue([this]()
+            dispatcher.TryEnqueue([weak]()
             {
-                ApplyLocalization();
+                if (auto self = weak.get()) self->ApplyLocalization();
             });
         });
 
-        SelectService(0);
+        PopupCompareToggle().IsChecked(settings.compareTranslations);
+        m_defaultServiceIndex = settings.primaryService;
+        SelectService(settings.primaryService);
         SetupEventHandlers();
         ApplyLocalization();
 
@@ -165,6 +209,8 @@ namespace winrt::dTranslate::implementation
 
     QuickPopupWindow::~QuickPopupWindow()
     {
+        if (m_translationState.IsPending()) TranslationManager::Instance().Cancel();
+        GoogleTtsService::Instance().Stop();
         SettingsManager::Instance().UnregisterObserver(reinterpret_cast<uintptr_t>(this));
         LocalizationManager::Instance().UnregisterObserver(reinterpret_cast<uintptr_t>(this));
     }
@@ -208,6 +254,25 @@ namespace winrt::dTranslate::implementation
 
         if (auto titleBar = AppWindow().TitleBar())
         {
+            HIGHCONTRASTW contrast{ sizeof(HIGHCONTRASTW) };
+            if (SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof(contrast), &contrast, 0) &&
+                (contrast.dwFlags & HCF_HIGHCONTRASTON))
+            {
+                auto color = [](int index)
+                {
+                    COLORREF value = GetSysColor(index);
+                    return Microsoft::UI::ColorHelper::FromArgb(255, GetRValue(value), GetGValue(value), GetBValue(value));
+                };
+                titleBar.ButtonBackgroundColor(color(COLOR_WINDOW));
+                titleBar.ButtonForegroundColor(color(COLOR_WINDOWTEXT));
+                titleBar.ButtonHoverBackgroundColor(color(COLOR_HIGHLIGHT));
+                titleBar.ButtonHoverForegroundColor(color(COLOR_HIGHLIGHTTEXT));
+                titleBar.ButtonPressedBackgroundColor(color(COLOR_HIGHLIGHT));
+                titleBar.ButtonPressedForegroundColor(color(COLOR_HIGHLIGHTTEXT));
+                titleBar.ButtonInactiveBackgroundColor(color(COLOR_WINDOW));
+                titleBar.ButtonInactiveForegroundColor(color(COLOR_WINDOWTEXT));
+                return;
+            }
             if (isDark)
             {
                 // Dark Theme: Bright white glyphs with subtle white hover/pressed states
@@ -238,10 +303,16 @@ namespace winrt::dTranslate::implementation
     static ComboBoxItem CreateLanguageComboItem(LanguageInfo const& lang)
     {
         ComboBoxItem item;
-        StackPanel sp;
-        sp.Orientation(Orientation::Horizontal);
-        sp.Spacing(8);
+        item.HorizontalContentAlignment(HorizontalAlignment::Stretch);
+        Grid sp;
+        sp.ColumnSpacing(6);
         sp.VerticalAlignment(VerticalAlignment::Center);
+        ColumnDefinition flagColumn;
+        flagColumn.Width(GridLength{ 1, GridUnitType::Auto });
+        ColumnDefinition textColumn;
+        textColumn.Width(GridLength{ 1, GridUnitType::Star });
+        sp.ColumnDefinitions().Append(flagColumn);
+        sp.ColumnDefinitions().Append(textColumn);
 
         Image img;
         img.Width(20);
@@ -263,6 +334,11 @@ namespace winrt::dTranslate::implementation
         }
         tb.Text(winrt::hstring(dispName));
         tb.VerticalAlignment(VerticalAlignment::Center);
+        tb.TextTrimming(TextTrimming::CharacterEllipsis);
+        tb.MaxLines(1);
+        Grid::SetColumn(tb, 1);
+        ToolTipService::SetToolTip(tb, box_value(winrt::hstring(dispName)));
+        Microsoft::UI::Xaml::Automation::AutomationProperties::SetName(item, winrt::hstring(dispName));
         sp.Children().Append(tb);
 
         item.Content(sp);
@@ -329,16 +405,117 @@ namespace winrt::dTranslate::implementation
         return L"ru";
     }
 
+    void QuickPopupWindow::UpdateAdaptiveLayout()
+    {
+        // WinUI reports layout sizes in effective DIPs. The toolbar and cards
+        // share the padded content width, independent of the monitor DPI.
+        auto root = PopupRootGrid();
+        auto padding = root.Padding();
+        double contentWidth = root.ActualWidth() - padding.Left - padding.Right;
+        bool wide = contentWidth >= 1000.0;
+
+        if (wide != m_wideLayout)
+        {
+            m_wideLayout = wide;
+            PopupSecondCardRow().Height(GridLength{ wide ? 0.0 : 1.0, wide ? GridUnitType::Pixel : GridUnitType::Star });
+            PopupSecondCardColumn().Width(GridLength{ wide ? 1.0 : 0.0, wide ? GridUnitType::Star : GridUnitType::Pixel });
+            PopupCardsGrid().RowSpacing(wide ? 0 : 10);
+            PopupCardsGrid().ColumnSpacing(wide ? 10 : 0);
+            Grid::SetRow(PopupResultCard(), wide ? 0 : 1);
+            Grid::SetColumn(PopupResultCard(), wide ? 1 : 0);
+
+        }
+
+    }
+
+    void QuickPopupWindow::UpdateTranslationAction()
+    {
+        auto const& loc = LocalizationManager::Instance();
+        bool russian = loc.GetCurrentLanguage() == L"ru";
+        bool pending = m_translationState.IsPending();
+        bool failed = !m_results.empty() && !m_translationState.HasSuccessfulResult();
+        auto label = pending ? std::wstring(russian ? L"Отмена" : L"Cancel")
+            : failed ? std::wstring(russian ? L"Повторить" : L"Retry") : loc.Get(L"BtnTranslate");
+        PopupTranslateActionText().Text(winrt::hstring(label));
+        PopupTranslateActionBtn().IsEnabled(!m_inHistoryMode && (pending || !PopupSourceTextBox().Text().empty()));
+        auto description = label + L" (Ctrl+Enter)";
+        ToolTipService::SetToolTip(PopupTranslateActionBtn(), box_value(winrt::hstring(description)));
+        Microsoft::UI::Xaml::Automation::AutomationProperties::SetName(PopupTranslateActionBtn(), winrt::hstring(description));
+    }
+
+    void QuickPopupWindow::InvokeTranslationAction()
+    {
+        if (m_inHistoryMode) return;
+        if (m_translationState.IsPending()) InvalidateTranslation();
+        else if (!PopupSourceTextBox().Text().empty()) OnTranslateAsync();
+    }
+
+    // The overlay occupies only the lower-right corner. Give the native
+    // scrolling text content a short trailing inset so the final line can
+    // scroll above the buttons. Retain the safe TextBox padding if the
+    // active template does not expose a FrameworkElement as its content.
+    static bool AddFloatingActionInset(DependencyObject const& element)
+    {
+        if (auto viewer = element.try_as<ScrollViewer>())
+        {
+            if (auto content = viewer.Content().try_as<FrameworkElement>())
+            {
+                auto margin = content.Margin();
+                margin.Bottom = (std::max)(margin.Bottom, 38.0);
+                content.Margin(margin);
+                return true;
+            }
+            return false;
+        }
+
+        for (int i = 0; i < VisualTreeHelper::GetChildrenCount(element); ++i)
+        {
+            if (AddFloatingActionInset(VisualTreeHelper::GetChild(element, i))) return true;
+        }
+        return false;
+    }
+
     void QuickPopupWindow::SetupEventHandlers()
     {
+        for (auto const& textBox : { PopupSourceTextBox(), PopupResultTextBlock() })
+        {
+            textBox.Loaded([](auto const& sender, auto const&)
+            {
+                if (auto box = sender.template try_as<TextBox>())
+                {
+                    box.Padding(Thickness{ 0, 0, 0, 38 });
+                    try
+                    {
+                        box.ApplyTemplate();
+                        if (AddFloatingActionInset(box)) box.Padding(Thickness{ 0, 0, 0, 0 });
+                    }
+                    catch (hresult_error const&)
+                    {
+                        // Some control templates do not expose mutable scroll content.
+                    }
+                }
+            });
+        }
+
+        PopupRootGrid().SizeChanged([this](auto&&, auto&&) { UpdateAdaptiveLayout(); });
+        UpdateAdaptiveLayout();
+
         // 1. Close button hides window
         PopupCloseBtn().Click([this](auto&&, auto&&)
         {
-            AppWindow().Hide();
-            ::SetProcessWorkingSetSize(::GetCurrentProcess(), (SIZE_T)-1, (SIZE_T)-1);
+            if (SettingsManager::Instance().GetSettings().closeToTray) HidePopup();
+            else { InvalidateTranslation(); Close(); }
         });
 
-        // 2. Global key down
+        // Preview the shortcut before the multiline TextBox consumes Enter.
+        PopupRootGrid().PreviewKeyDown([this](auto&&, KeyRoutedEventArgs const& e)
+        {
+            if (e.Key() == VirtualKey::Enter && (::GetKeyState(VK_CONTROL) & 0x8000))
+            {
+                InvokeTranslationAction();
+                e.Handled(true);
+            }
+        });
         PopupRootGrid().KeyDown([this](auto&&, KeyRoutedEventArgs const& e)
         {
             if (e.Key() == VirtualKey::Escape)
@@ -349,22 +526,47 @@ namespace winrt::dTranslate::implementation
                 }
                 else
                 {
-                    AppWindow().Hide();
-                    ::SetProcessWorkingSetSize(::GetCurrentProcess(), (SIZE_T)-1, (SIZE_T)-1);
+                    HidePopup();
                 }
                 e.Handled(true);
             }
         });
 
         // 2B. Live character counter on text change
+        PopupSourceTextBox().TextChanging([this](auto&&, auto&&)
+        {
+            InvalidateTranslation();
+        });
         PopupSourceTextBox().TextChanged([this](auto&&, auto&&)
         {
             UpdateCharCount();
         });
+        PopupSourceLanguageCombo().SelectionChanged([this](auto&&, auto&&) { InvalidateTranslation(); });
+        PopupTargetLanguageCombo().SelectionChanged([this](auto&&, auto&&) { InvalidateTranslation(); });
+        PopupPasteBtn().Click([this](auto&&, auto&&)
+        {
+            auto text = ClipboardHelper::GetText();
+            if (!text.empty()) SetSelectedTextWithContext(winrt::hstring(text), nullptr, false, true);
+        });
+        PopupSourceTextBox().Paste([this](auto&&, TextControlPasteEventArgs const& args)
+        {
+            auto text = ClipboardHelper::GetText();
+            if (text.empty()) return;
+            args.Handled(true);
+            auto source = PopupSourceTextBox();
+            source.SelectedText(winrt::hstring(text));
+            m_hasSelectionContext = false;
+            m_sourceHwnd = nullptr;
+            m_originalSelection.clear();
+            InvalidateTranslation();
+            TranslateClipboardInput();
+        });
+        PopupResultProviderSelector().SelectionChanged([this](auto&&, auto&&) { DisplaySelectedResult(); });
 
         // 3. Clear button
         PopupClearTextBtn().Click([this](auto&&, auto&&)
         {
+            InvalidateTranslation();
             PopupSourceTextBox().Text(L"");
             PopupResultTextBlock().Text(L"");
             m_hasSelectionContext = false;
@@ -376,7 +578,7 @@ namespace winrt::dTranslate::implementation
         // 4. Copy button
         PopupCopyResultBtn().Click([this](auto&&, auto&&)
         {
-            CopyTextToClipboard(PopupResultTextBlock().Text());
+            if (m_resultIsTranslation) CopyTextToClipboard(PopupResultTextBlock().Text());
         });
 
         // 5. Replace source text button
@@ -399,7 +601,18 @@ namespace winrt::dTranslate::implementation
         PopupOcrBtn().Click([this](auto&&, auto&&) { OnScreenSnippingOcr(); });
 
         // 10. Translate action button
-        PopupTranslateActionBtn().Click([this](auto&&, auto&&) { OnTranslateAsync(); });
+        PopupTranslateActionBtn().Click([this](auto&&, auto&&)
+        {
+            InvokeTranslationAction();
+        });
+
+        PopupCompareToggle().Click([this](auto&&, auto&&)
+        {
+            auto settings = SettingsManager::Instance().GetSettings();
+            settings.compareTranslations = PopupCompareToggle().IsChecked().Value();
+            SettingsManager::Instance().UpdateSettings(settings);
+            InvalidateTranslation();
+        });
 
         // 11. Service buttons
         PopupServiceGoogleBtn().Click([this](auto&&, auto&&) { SelectService(0); });
@@ -422,8 +635,16 @@ namespace winrt::dTranslate::implementation
             int idx = PopupHistoryListView().SelectedIndex();
             if (idx >= 0 && idx < static_cast<int>(m_currentHistoryItems.size()))
             {
+                InvalidateTranslation();
+                m_hasSelectionContext = false;
+                m_sourceHwnd = nullptr;
                 PopupSourceTextBox().Text(winrt::hstring(m_currentHistoryItems[idx].originalText));
                 PopupResultTextBlock().Text(winrt::hstring(m_currentHistoryItems[idx].translatedText));
+                PopupResultStatus().Text(winrt::hstring(m_currentHistoryItems[idx].service));
+                ToolTipService::SetToolTip(PopupResultStatus(), box_value(PopupResultStatus().Text()));
+                m_resultIsTranslation = !m_currentHistoryItems[idx].translatedText.empty();
+                PopupCopyResultBtn().IsEnabled(m_resultIsTranslation);
+                PopupSpeakBtn().IsEnabled(m_resultIsTranslation);
                 ToggleHistoryView();
             }
         });
@@ -439,16 +660,21 @@ namespace winrt::dTranslate::implementation
 
         PopupHistoryClearBtn().Click([this](auto&&, auto&&)
         {
+            auto russian = LocalizationManager::Instance().GetCurrentLanguage() == L"ru";
+            if (MessageBoxW(m_hwnd, russian ? L"Очистить всю историю переводов?" : L"Clear all translation history?",
+                L"dTran", MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) != IDYES) return;
             HistoryManager::Instance().Clear();
             RefreshHistory();
         });
     }
 
-    void QuickPopupWindow::SetSelectedTextWithContext(winrt::hstring const& text, HWND sourceHwnd, bool hasSelection)
+    void QuickPopupWindow::SetSelectedTextWithContext(winrt::hstring const& text, HWND sourceHwnd, bool hasSelection, bool fromClipboard)
     {
+        InvalidateTranslation();
         m_sourceHwnd = sourceHwnd;
         m_hasSelectionContext = hasSelection;
-        PopupReplaceBtn().IsEnabled(hasSelection);
+        m_originalSelection = hasSelection ? std::wstring(text.c_str()) : std::wstring{};
+        PopupReplaceBtn().IsEnabled(false);
 
         PopupSourceTextBox().Text(text);
         UpdateCharCount();
@@ -458,10 +684,22 @@ namespace winrt::dTranslate::implementation
             ToggleHistoryView();
         }
 
-        if (!text.empty())
+        if (fromClipboard) TranslateClipboardInput();
+        else if (!text.empty())
         {
             OnTranslateAsync();
         }
+    }
+
+    void QuickPopupWindow::TranslateClipboardInput()
+    {
+        auto settings = SettingsManager::Instance().GetSettings();
+        int service = settings.primaryService == 2 && !settings.enableExperimentalDeepL ? 0 : settings.primaryService;
+        if (service != m_selectedServiceIndex) SelectService(service, false);
+
+        auto text = PopupSourceTextBox().Text();
+        if (LanguageCatalog::ShouldAutoTranslateClipboard(text.c_str(), GetSourceLangCode(), GetTargetLangCode()))
+            OnTranslateAsync();
     }
 
     void QuickPopupWindow::SetSelectedText(winrt::hstring const& text)
@@ -469,8 +707,40 @@ namespace winrt::dTranslate::implementation
         SetSelectedTextWithContext(text, nullptr, false);
     }
 
+    void QuickPopupWindow::HidePopup()
+    {
+        if (m_translationState.IsPending()) InvalidateTranslation();
+        m_hasSelectionContext = false;
+        m_sourceHwnd = nullptr;
+        PopupReplaceBtn().IsEnabled(false);
+        GoogleTtsService::Instance().Stop();
+        PopupSourceSpeakIcon().Glyph(L"\uE767");
+        PopupSpeakResultIcon().Glyph(L"\uE767");
+        AppWindow().Hide();
+        ::SetProcessWorkingSetSize(::GetCurrentProcess(), (SIZE_T)-1, (SIZE_T)-1);
+    }
+
+    void QuickPopupWindow::InvalidateTranslation()
+    {
+        if (m_translationState.IsPending()) TranslationManager::Instance().Cancel();
+        m_translationState.Invalidate();
+        m_resultIsTranslation = false;
+        m_results.clear();
+        PopupResultProviderSelector().Items().Clear();
+        PopupResultProviderSelector().Visibility(Visibility::Collapsed);
+        PopupResultStatus().Text(L"");
+        ToolTipService::SetToolTip(PopupResultStatus(), nullptr);
+        PopupResultTextBlock().Text(L"");
+        UpdateTranslationAction();
+        PopupReplaceBtn().IsEnabled(false);
+        PopupCopyResultBtn().IsEnabled(false);
+        PopupSpeakBtn().IsEnabled(false);
+    }
+
     void QuickPopupWindow::OnTranslateAsync()
     {
+        InvalidateTranslation();
+        m_resultIsTranslation = false;
         auto text = PopupSourceTextBox().Text();
         if (text.empty())
         {
@@ -478,32 +748,73 @@ namespace winrt::dTranslate::implementation
             return;
         }
 
-        PopupResultTextBlock().Text(winrt::hstring(LocalizationManager::Instance().Get(L"Translating")));
+        PopupResultStatus().Text(winrt::hstring(LocalizationManager::Instance().Get(L"Translating")));
+        Microsoft::UI::Xaml::Controls::ToolTipService::SetToolTip(PopupResultStatus(), box_value(PopupResultStatus().Text()));
 
         TranslationRequest req;
         req.text = text.c_str();
         req.sourceLang = GetSourceLangCode();
         req.targetLang = GetTargetLangCode();
 
+        auto settings = SettingsManager::Instance().GetSettings();
+        if (settings.compareTranslations && settings.enableExperimentalDeepL && !m_hasShownDeepLNotice)
+        {
+            m_hasShownDeepLNotice = true;
+            PopupDeepLNoticeCard().Visibility(Visibility::Visible);
+        }
+        auto revision = m_translationState.Begin();
+        UpdateTranslationAction();
         TranslationManager::Instance().TranslateAsync(
             req,
             m_selectedServiceIndex,
             DispatcherQueue(),
-            [this](TranslationResult res)
+            [weak = get_weak(), revision](TranslationResult res)
             {
-                if (res.success)
+                auto self = weak.get();
+                if (!self || !self->m_translationState.Complete(revision, res)) return;
+                self->m_results = std::move(res.comparisons);
+                self->m_results.insert(self->m_results.begin(), std::move(res));
+                auto russian = LocalizationManager::Instance().GetCurrentLanguage() == L"ru";
+                int selected = 0;
+                for (size_t i = 0; i < self->m_results.size(); ++i)
                 {
-                    PopupResultTextBlock().Text(winrt::hstring(res.translatedText));
-                    if (!res.detectedLanguage.empty())
-                    {
-                        m_lastDetectedSourceLang = res.detectedLanguage;
-                    }
+                    auto const& result = self->m_results[i];
+                    bool success = result.success && !result.translatedText.empty();
+                    if (success && (!self->m_results[selected].success || self->m_results[selected].translatedText.empty())) selected = static_cast<int>(i);
+                    std::wstring provider = result.providerIndex == 0 ? L"Google" : result.providerIndex == 1 ? L"Yandex" : result.providerIndex == 2 ? L"DeepL" : result.serviceName;
+                    std::wstring label = provider + (success ? (russian ? L" — готово" : L" — ready") :
+                        (russian ? L" — ошибка" : L" — error"));
+                    RadioButton choice;
+                    choice.Content(box_value(winrt::hstring(provider + (success ? L" \u2713" : L" !"))));
+                    Microsoft::UI::Xaml::Automation::AutomationProperties::SetName(choice, winrt::hstring(label));
+                    ToolTipService::SetToolTip(choice, box_value(winrt::hstring(label)));
+                    self->PopupResultProviderSelector().Items().Append(choice);
                 }
-                else
-                {
-                    PopupResultTextBlock().Text(winrt::hstring(L"Error: " + res.errorMessage));
-                }
+                self->PopupResultProviderSelector().Visibility(self->m_results.size() > 1 ? Visibility::Visible : Visibility::Collapsed);
+                // Realize the radio buttons before assigning the initial selection.
+                self->PopupResultProviderSelector().UpdateLayout();
+                self->PopupResultProviderSelector().SelectedIndex(selected);
+                self->DisplaySelectedResult();
             });
+    }
+
+    void QuickPopupWindow::DisplaySelectedResult()
+    {
+        int index = PopupResultProviderSelector().SelectedIndex();
+        if (index < 0 || static_cast<size_t>(index) >= m_results.size()) return;
+        auto const& result = m_results[index];
+        m_translationState.SelectResult(result);
+        m_resultIsTranslation = m_translationState.HasSuccessfulResult();
+        auto russian = LocalizationManager::Instance().GetCurrentLanguage() == L"ru";
+        PopupResultTextBlock().Text(m_resultIsTranslation ? winrt::hstring(result.translatedText) : winrt::hstring());
+        PopupResultStatus().Text(m_resultIsTranslation ? winrt::hstring(result.serviceName) : winrt::hstring(result.errorMessage.empty()
+            ? (russian ? L"Перевод пуст" : L"Empty translation") : result.errorMessage));
+        ToolTipService::SetToolTip(PopupResultStatus(), box_value(PopupResultStatus().Text()));
+        UpdateTranslationAction();
+        if (!result.detectedLanguage.empty()) m_lastDetectedSourceLang = result.detectedLanguage;
+        PopupCopyResultBtn().IsEnabled(m_resultIsTranslation);
+        PopupSpeakBtn().IsEnabled(m_resultIsTranslation);
+        PopupReplaceBtn().IsEnabled(m_resultIsTranslation && m_hasSelectionContext && m_sourceHwnd && ::IsWindow(m_sourceHwnd));
     }
 
     void QuickPopupWindow::OnReplaceSourceText()
@@ -517,11 +828,19 @@ namespace winrt::dTranslate::implementation
         }
 
         auto trans = PopupResultTextBlock().Text();
-        auto translatingStr = LocalizationManager::Instance().Get(L"Translating");
-        if (trans.empty() || trans == L"Translating..." || trans == translatingStr) return;
+        if (!m_translationState.HasSuccessfulResult() || trans.empty()) return;
 
-        bool ok = SelectionCapture::ReplaceSelection(m_sourceHwnd, trans.c_str());
-        (void)ok;
+        auto result = SelectionCapture::ReplaceSelectionDetailed(m_sourceHwnd, trans.c_str(), m_originalSelection);
+        auto& loc = LocalizationManager::Instance();
+        bool russian = loc.GetCurrentLanguage() == L"ru";
+        auto message = ClipboardStatusMessage(result.clipboardStatus, russian);
+        auto inputMessage = SelectionInputMessage(result.inputStatus, russian);
+        if (!inputMessage.empty())
+        {
+            if (!message.empty()) message += L"\n";
+            message += inputMessage;
+        }
+        if (!message.empty()) MessageBoxW(nullptr, message.c_str(), loc.Get(L"AppTitle").c_str(), MB_OK | MB_ICONWARNING);
 
         // Reset state after replacement
         m_hasSelectionContext = false;
@@ -534,21 +853,25 @@ namespace winrt::dTranslate::implementation
         ScreenSnipper::Instance().StartSnipping(
             GetSourceLangCode(),
             DispatcherQueue(),
-            [this](std::wstring const& recognizedText, bool autoTranslate)
+            [weak = get_weak()](OcrResult const& result, bool autoTranslate)
             {
+                auto self = weak.get();
+                if (!self) return;
+                if (result.status != OcrStatus::Success)
+                {
+                    auto& loc = LocalizationManager::Instance();
+                    auto message = result.status == OcrStatus::Empty
+                        ? loc.Get(L"OcrNoTextFound") : loc.Format(L"OcrFailed", result.errorMessage);
+                    MessageBoxW(self->m_hwnd, message.c_str(), loc.Get(L"AppTitle").c_str(), MB_OK | MB_ICONWARNING);
+                    return;
+                }
                 if (autoTranslate)
                 {
-                    if (!recognizedText.empty())
-                    {
-                        SetSelectedTextWithContext(winrt::hstring(recognizedText), nullptr, false);
-                    }
+                    self->SetSelectedTextWithContext(winrt::hstring(result.text), nullptr, false);
                 }
                 else
                 {
-                    if (!recognizedText.empty())
-                    {
-                        CopyTextToClipboard(winrt::hstring(recognizedText));
-                    }
+                    self->CopyTextToClipboard(winrt::hstring(result.text));
                 }
             });
     }
@@ -610,15 +933,17 @@ namespace winrt::dTranslate::implementation
             lang = L"en";
         }
 
+        PopupSpeakResultIcon().Glyph(L"\uE767");
         PopupSourceSpeakIcon().Glyph(L"\uE74F");
-        GoogleTtsService::Instance().Speak(
+        bool started = GoogleTtsService::Instance().Speak(
             text.c_str(),
             lang,
             DispatcherQueue(),
-            [this]()
+            [weak = get_weak()]()
             {
-                PopupSourceSpeakIcon().Glyph(L"\uE767");
+                if (auto self = weak.get()) self->PopupSourceSpeakIcon().Glyph(L"\uE767");
             });
+        if (!started) PopupSourceSpeakIcon().Glyph(L"\uE767");
     }
 
     void QuickPopupWindow::OnSpeakResult()
@@ -632,21 +957,27 @@ namespace winrt::dTranslate::implementation
         }
 
         auto text = PopupResultTextBlock().Text();
-        if (text.empty() || text == L"Translating...") return;
+        if (!m_resultIsTranslation || text.empty()) return;
 
+        PopupSourceSpeakIcon().Glyph(L"\uE767");
         PopupSpeakResultIcon().Glyph(L"\uE74F");
-        GoogleTtsService::Instance().Speak(
+        bool started = GoogleTtsService::Instance().Speak(
             text.c_str(),
             GetTargetLangCode(),
             DispatcherQueue(),
-            [this]()
+            [weak = get_weak()]()
             {
-                PopupSpeakResultIcon().Glyph(L"\uE767");
+                if (auto self = weak.get()) self->PopupSpeakResultIcon().Glyph(L"\uE767");
             });
+        if (!started) PopupSpeakResultIcon().Glyph(L"\uE767");
     }
 
     void QuickPopupWindow::OnSwapLanguages()
     {
+        auto srcText = PopupSourceTextBox().Text();
+        auto resText = PopupResultTextBlock().Text();
+        bool canSwapText = m_resultIsTranslation;
+        InvalidateTranslation();
         auto srcCode = GetSourceLangCode();
         auto tgtCode = GetTargetLangCode();
 
@@ -673,33 +1004,31 @@ namespace winrt::dTranslate::implementation
             }
         }
 
-        auto srcText = PopupSourceTextBox().Text();
-        auto resText = PopupResultTextBlock().Text();
-        if (!resText.empty() && resText != L"Translating...")
+        if (canSwapText && !resText.empty())
         {
             PopupSourceTextBox().Text(resText);
             PopupResultTextBlock().Text(srcText);
+            m_resultIsTranslation = !srcText.empty();
+            PopupCopyResultBtn().IsEnabled(m_resultIsTranslation);
+            PopupSpeakBtn().IsEnabled(m_resultIsTranslation);
             m_hasSelectionContext = false;
             m_sourceHwnd = nullptr;
             PopupReplaceBtn().IsEnabled(false);
         }
     }
 
-    void QuickPopupWindow::SelectService(int serviceId)
+    void QuickPopupWindow::SelectService(int serviceId, bool retranslate)
     {
+        InvalidateTranslation();
         m_selectedServiceIndex = serviceId;
+        PopupCompareToggle().IsEnabled(true);
 
-        auto activeBorder = SolidColorBrush(Windows::UI::Color{ 255, 37, 99, 235 });
-        auto defaultBorder = SolidColorBrush(Windows::UI::Color{ 40, 128, 128, 128 });
-
-        PopupServiceGoogleBtn().BorderBrush(serviceId == 0 ? activeBorder : defaultBorder);
-        PopupServiceGoogleBtn().BorderThickness(serviceId == 0 ? Thickness{ 1.5, 1.5, 1.5, 1.5 } : Thickness{ 1, 1, 1, 1 });
-
-        PopupServiceYandexBtn().BorderBrush(serviceId == 1 ? activeBorder : defaultBorder);
-        PopupServiceYandexBtn().BorderThickness(serviceId == 1 ? Thickness{ 1.5, 1.5, 1.5, 1.5 } : Thickness{ 1, 1, 1, 1 });
-
-        PopupServiceDeepLBtn().BorderBrush(serviceId == 2 ? activeBorder : defaultBorder);
-        PopupServiceDeepLBtn().BorderThickness(serviceId == 2 ? Thickness{ 1.5, 1.5, 1.5, 1.5 } : Thickness{ 1, 1, 1, 1 });
+        auto resources = PopupRootGrid().Resources();
+        auto activeStyle = resources.Lookup(box_value(winrt::hstring(L"PopupSelectedProviderButtonStyle"))).as<Style>();
+        auto defaultStyle = resources.Lookup(box_value(winrt::hstring(L"PopupProviderButtonStyle"))).as<Style>();
+        PopupServiceGoogleBtn().Style(serviceId == 0 ? activeStyle : defaultStyle);
+        PopupServiceYandexBtn().Style(serviceId == 1 ? activeStyle : defaultStyle);
+        PopupServiceDeepLBtn().Style(serviceId == 2 ? activeStyle : defaultStyle);
 
         if (serviceId == 2 && !m_hasShownDeepLNotice)
         {
@@ -710,7 +1039,7 @@ namespace winrt::dTranslate::implementation
         PopulateLanguagesForService(serviceId);
 
         auto text = PopupSourceTextBox().Text();
-        if (!text.empty())
+        if (retranslate && !text.empty())
         {
             OnTranslateAsync();
         }
@@ -733,9 +1062,11 @@ namespace winrt::dTranslate::implementation
         {
             PopupHistoryGrid().Visibility(Visibility::Collapsed);
             PopupTranslateGrid().Visibility(Visibility::Visible);
-            PopupHistoryBtnIcon().Glyph(L"\uE81C"); // History icon
+            PopupHistoryBtnIcon().Glyph(L"\uE81C");
             ToolTipService::SetToolTip(PopupHistoryBtn(), box_value(winrt::hstring(loc.Get(L"TipHistory"))));
         }
+        UpdateTranslationAction();
+        UpdateAdaptiveLayout();
     }
 
     void QuickPopupWindow::RefreshHistory()
@@ -745,18 +1076,33 @@ namespace winrt::dTranslate::implementation
 
         m_currentHistoryItems = items;
         PopupHistoryListView().Items().Clear();
+        if (items.empty())
+        {
+            TextBlock empty;
+            empty.Text(LocalizationManager::Instance().GetCurrentLanguage() == L"ru" ? L"Нет записей" : L"No history entries");
+            PopupHistoryListView().Items().Append(empty);
+        }
 
         for (auto const& item : items)
         {
-            std::wstring display = item.originalText;
-            if (display.length() > 30) display = display.substr(0, 30) + L"...";
-            display += L" ➔ ";
-            std::wstring trans = item.translatedText;
-            if (trans.length() > 35) trans = trans.substr(0, 35) + L"...";
-            display += trans;
-
+            StackPanel panel;
+            panel.Spacing(3);
+            TextBlock metadata;
+            metadata.Text(winrt::hstring(item.timestamp + L"  ·  " + item.sourceLang + L" → " + item.targetLang + L"  ·  " + item.service));
+            metadata.FontSize(12);
+            metadata.TextWrapping(TextWrapping::Wrap);
+            panel.Children().Append(metadata);
+            for (auto const* text : { &item.originalText, &item.translatedText })
+            {
+                TextBlock line;
+                line.Text(winrt::hstring(*text));
+                line.TextWrapping(TextWrapping::Wrap);
+                line.MaxLines(3);
+                line.TextTrimming(TextTrimming::CharacterEllipsis);
+                panel.Children().Append(line);
+            }
             ListViewItem lvi;
-            lvi.Content(box_value(winrt::hstring(display)));
+            lvi.Content(panel);
             PopupHistoryListView().Items().Append(lvi);
         }
     }
@@ -764,9 +1110,12 @@ namespace winrt::dTranslate::implementation
     void QuickPopupWindow::CopyTextToClipboard(winrt::hstring const& text)
     {
         if (text.empty()) return;
-        DataPackage package;
-        package.SetText(text);
-        Clipboard::SetContent(package);
+        if (!ClipboardHelper::SetText(text.c_str()))
+        {
+            auto& loc = LocalizationManager::Instance();
+            auto message = ClipboardStatusMessage(ClipboardStatus::WriteFailed, loc.GetCurrentLanguage() == L"ru");
+            MessageBoxW(nullptr, message.c_str(), loc.Get(L"AppTitle").c_str(), MB_OK | MB_ICONWARNING);
+        }
     }
 
     void QuickPopupWindow::ApplyLocalization()
@@ -784,7 +1133,16 @@ namespace winrt::dTranslate::implementation
         ToolTipService::SetToolTip(PopupClearTextBtn(), box_value(winrt::hstring(loc.Get(L"TipClear"))));
         PopupSourceTextBox().PlaceholderText(winrt::hstring(loc.Get(L"SourcePlaceholder")));
 
-        PopupTranslateActionText().Text(winrt::hstring(loc.Get(L"BtnTranslate")));
+        UpdateTranslationAction();
+        bool russian = loc.GetCurrentLanguage() == L"ru";
+        PopupCompareLabel().Text(winrt::hstring(loc.Get(L"CompareTranslations")));
+        ToolTipService::SetToolTip(PopupCompareToggle(), box_value(winrt::hstring(SettingsManager::Instance().GetSettings().enableExperimentalDeepL ? L"Google · Yandex · DeepL" : L"Google · Yandex")));
+        PopupResultHeaderTextBlock().Text(winrt::hstring(loc.Get(L"ResultTextHeader")));
+        Microsoft::UI::Xaml::Automation::AutomationProperties::SetName(PopupSourceTextBox(), PopupSourceHeaderTextBlock().Text());
+        Microsoft::UI::Xaml::Automation::AutomationProperties::SetName(PopupResultTextBlock(), PopupResultHeaderTextBlock().Text());
+        Microsoft::UI::Xaml::Automation::AutomationProperties::SetName(PopupCompareToggle(), PopupCompareLabel().Text());
+        Microsoft::UI::Xaml::Automation::AutomationProperties::SetName(PopupPasteBtn(), russian ? L"Вставить текст" : L"Paste text");
+        ToolTipService::SetToolTip(PopupPasteBtn(), box_value(winrt::hstring(russian ? L"Вставить текст" : L"Paste text")));
         PopupResultTextBlock().PlaceholderText(winrt::hstring(loc.Get(L"ResultPlaceholder")));
 
         ToolTipService::SetToolTip(PopupSpeakBtn(), box_value(winrt::hstring(loc.Get(L"TipListen"))));
@@ -861,5 +1219,6 @@ namespace winrt::dTranslate::implementation
             loc.Format(L"CharCountPlural", countStr);
 
         PopupCharCountTextBlock().Text(winrt::hstring(formatted));
+        UpdateTranslationAction();
     }
 }

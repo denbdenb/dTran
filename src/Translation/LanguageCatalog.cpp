@@ -397,4 +397,11 @@ namespace dTranslate::Translation
 
         return L"en";
     }
+
+    bool LanguageCatalog::ShouldAutoTranslateClipboard(std::wstring const& text, std::wstring const& source, std::wstring const& target)
+    {
+        if (target.empty() || text.find_first_not_of(L" \t\r\n") == std::wstring::npos) return false;
+        auto detected = source == L"auto" ? DetectLanguage(text) : source;
+        return _wcsicmp(detected.c_str(), target.c_str()) != 0;
+    }
 }

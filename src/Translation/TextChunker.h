@@ -16,6 +16,7 @@ namespace dTranslate::Translation
     public:
         // Splits text into chunks smaller than or equal to maxChunkSize,
         // preserving natural paragraph, newline, and sentence boundaries.
+        // Throws std::invalid_argument if the limit is zero or cannot fit a surrogate pair.
         static std::vector<ChunkPart> Split(std::wstring_view text, size_t maxChunkSize);
 
         // Combines translated chunks with their respective delimiters to preserve the original structure.

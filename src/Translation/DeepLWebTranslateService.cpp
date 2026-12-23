@@ -117,6 +117,7 @@ namespace dTranslate::Translation
 
     TranslationResult DeepLWebTranslateService::Translate(TranslationRequest const& request)
     {
+        if (request.cancellation.stop_requested()) return CancelledTranslation();
         TranslationResult result;
         result.serviceName = L"DeepL (Web)";
         result.originalText = request.text;
@@ -182,6 +183,7 @@ namespace dTranslate::Translation
 
     TranslationResult DeepLWebTranslateService::TranslateSingleChunk(TranslationRequest const& request)
     {
+        if (request.cancellation.stop_requested()) return CancelledTranslation();
         TranslationResult result;
         result.serviceName = L"DeepL (Web)";
         result.originalText = request.text;
@@ -247,9 +249,10 @@ namespace dTranslate::Translation
                 L"https://oneshot-free.www.deepl.com/v1/translate",
                 payload,
                 headers,
-                15000);
+                15000, request.cancellation);
+            if (request.cancellation.stop_requested()) return CancelledTranslation();
 
-            if (response.statusCode == 200)
+            if (response.IsSuccess() && response.statusCode == 200)
             {
                 JsonObject resJson;
                 if (JsonObject::TryParse(winrt::to_hstring(response.body), resJson))

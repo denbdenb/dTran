@@ -181,7 +181,7 @@ namespace dTranslate::OCR
             auto dataPackage = Clipboard::GetContent();
             if (!dataPackage.Contains(StandardDataFormats::Bitmap()))
             {
-                result.success = false;
+                result.status = OcrStatus::Error;
                 result.errorMessage = L"No image found in clipboard. Take a screenshot (Win+Shift+S) first.";
             }
             else
@@ -197,7 +197,7 @@ namespace dTranslate::OCR
 
                 if (origW < 40 || origH < 40)
                 {
-                    result.success = false;
+                    result.status = OcrStatus::Error;
                     result.errorMessage = L"Image area is too small for OCR (" +
                         std::to_wstring(origW) + L"x" + std::to_wstring(origH) + L" px). Minimum size is 40x40 pixels.";
                 }
@@ -230,15 +230,14 @@ namespace dTranslate::OCR
                     auto ocrEngine = GetOcrEngineForLanguage(langCode, engineError, missingPack);
                     if (!ocrEngine)
                     {
-                        result.success = false;
+                        result.status = OcrStatus::Error;
                         result.missingLanguagePack = missingPack;
                         result.errorMessage = engineError.empty() ? L"Windows OCR engine is not available." : engineError;
                     }
                     else
                     {
                         auto ocrResult = co_await ocrEngine.RecognizeAsync(softwareBitmap);
-                        result.text = ocrResult.Text().c_str();
-                        result.success = true;
+                        result.SetRecognizedText(ocrResult.Text().c_str());
                         LogOcrDiagnostic(L"Clipboard OCR success, recognized " +
                             std::to_wstring(result.text.length()) + L" characters.");
                     }
@@ -247,13 +246,13 @@ namespace dTranslate::OCR
         }
         catch (winrt::hresult_error const& ex)
         {
-            result.success = false;
+            result.status = OcrStatus::Error;
             result.errorMessage = L"OCR Error: " + std::wstring(ex.message().c_str());
             LogOcrDiagnostic(L"OCR HRESULT Exception: " + result.errorMessage);
         }
         catch (...)
         {
-            result.success = false;
+            result.status = OcrStatus::Error;
             result.errorMessage = L"Unexpected error during OCR processing.";
             LogOcrDiagnostic(L"OCR Unknown Exception");
         }
@@ -296,7 +295,7 @@ namespace dTranslate::OCR
 
             if (origW < 40 || origH < 40)
             {
-                result.success = false;
+                result.status = OcrStatus::Error;
                 result.errorMessage = L"Selected area is too small for OCR (" +
                     std::to_wstring(origW) + L"x" + std::to_wstring(origH) + L" px). Minimum size is 40x40 pixels.";
             }
@@ -329,15 +328,14 @@ namespace dTranslate::OCR
                 auto ocrEngine = GetOcrEngineForLanguage(langCode, engineError, missingPack);
                 if (!ocrEngine)
                 {
-                    result.success = false;
+                    result.status = OcrStatus::Error;
                     result.missingLanguagePack = missingPack;
                     result.errorMessage = engineError.empty() ? L"Windows OCR engine is not available." : engineError;
                 }
                 else
                 {
                     auto ocrResult = co_await ocrEngine.RecognizeAsync(softwareBitmap);
-                    result.text = ocrResult.Text().c_str();
-                    result.success = true;
+                    result.SetRecognizedText(ocrResult.Text().c_str());
                     LogOcrDiagnostic(L"Buffer OCR success, recognized " +
                         std::to_wstring(result.text.length()) + L" characters.");
                 }
@@ -345,13 +343,13 @@ namespace dTranslate::OCR
         }
         catch (winrt::hresult_error const& ex)
         {
-            result.success = false;
+            result.status = OcrStatus::Error;
             result.errorMessage = L"OCR Error: " + std::wstring(ex.message().c_str());
             LogOcrDiagnostic(L"Buffer OCR HRESULT Exception: " + result.errorMessage);
         }
         catch (...)
         {
-            result.success = false;
+            result.status = OcrStatus::Error;
             result.errorMessage = L"Unexpected error during buffer OCR processing.";
             LogOcrDiagnostic(L"Buffer OCR Unknown Exception");
         }

@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "GoogleTtsService.h"
+#include <stdexcept>
 #include "HttpClient.h"
 #include "UrlEncoder.h"
 #include <fstream>
@@ -15,50 +16,64 @@ namespace dTranslate::Audio
 
     GoogleTtsService& GoogleTtsService::Instance()
     {
-        static GoogleTtsService instance;
+        auto& http = HttpClient::Instance();
+        static GoogleTtsService instance([&http](std::wstring const& url, std::stop_token cancellation)
+        {
+            return http.Get(url, {
+                { L"User-Agent", L"dTranslate/1.0 (Windows 11)" },
+                { L"Referer", L"https://translate.google.com/" }
+            }, 4000, cancellation);
+        });
         return instance;
     }
 
-    GoogleTtsService::GoogleTtsService()
+    GoogleTtsService::GoogleTtsService(FetchFunction fetch)
+        : m_fetch(std::move(fetch))
     {
     }
 
     GoogleTtsService::~GoogleTtsService()
     {
-        Stop();
+        Shutdown();
     }
 
     void GoogleTtsService::Stop()
     {
-        m_cancelRequested.store(true);
-        m_sessionCounter.fetch_add(1);
-
+        std::stop_source cancellation;
+        std::optional<Job> discarded;
         {
-            std::lock_guard<std::mutex> lk(m_aliasMutex);
-            if (!m_currentAlias.empty())
-            {
-                std::wstring stopCmd = L"stop " + m_currentAlias;
-                mciSendStringW(stopCmd.c_str(), nullptr, 0, nullptr);
-                std::wstring closeCmd = L"close " + m_currentAlias;
-                mciSendStringW(closeCmd.c_str(), nullptr, 0, nullptr);
-                m_currentAlias.clear();
-            }
+            std::lock_guard lock(m_mutex);
+            cancellation = m_cancellation;
+            discarded = std::move(m_pending);
+            m_pending.reset();
+            m_isPlaying.store(false);
         }
+        // The worker owns all MCI handles and will stop playback itself.
+        cancellation.request_stop();
+    }
 
-        mciSendStringW(L"stop all", nullptr, 0, nullptr);
-        mciSendStringW(L"close all", nullptr, 0, nullptr);
-
-        std::unique_lock<std::mutex> lock(m_threadMutex);
-        if (m_workerThread.joinable())
+    void GoogleTtsService::Shutdown()
+    {
+        std::stop_source cancellation;
+        std::optional<Job> discarded;
+        std::thread worker;
         {
-            m_workerThread.join();
+            std::lock_guard lock(m_mutex);
+            m_stopping = true;
+            cancellation = m_cancellation;
+            discarded = std::move(m_pending);
+            m_pending.reset();
+            m_isPlaying.store(false);
+            if (m_worker.get_id() != std::this_thread::get_id()) worker = std::move(m_worker);
         }
-        m_isPlaying.store(false);
-        m_cancelRequested.store(false);
+        cancellation.request_stop();
+        m_wakeup.notify_one();
+        if (worker.joinable()) worker.join();
     }
 
     std::vector<std::wstring> GoogleTtsService::SplitIntoChunks(std::wstring const& text, size_t maxChunkSize)
     {
+        if (maxChunkSize == 0) throw std::invalid_argument("Chunk size must be positive");
         std::vector<std::wstring> chunks;
         if (text.empty()) return chunks;
 
@@ -131,6 +146,14 @@ namespace dTranslate::Audio
                 bestSplit = searchEnd;
             }
 
+            if (bestSplit < len &&
+                text[bestSplit - 1] >= 0xD800 && text[bestSplit - 1] <= 0xDBFF &&
+                text[bestSplit] >= 0xDC00 && text[bestSplit] <= 0xDFFF)
+            {
+                if (bestSplit == start + 1) throw std::invalid_argument("Chunk size cannot fit a UTF-16 surrogate pair");
+                --bestSplit;
+            }
+
             std::wstring chunk = text.substr(start, bestSplit - start);
             if (!chunk.empty())
             {
@@ -142,150 +165,132 @@ namespace dTranslate::Audio
         return chunks;
     }
 
-    void GoogleTtsService::PlaybackWorker(
-        std::vector<std::wstring> chunks,
-        std::wstring langCode,
-        uint64_t playSessionId,
-        winrt::Microsoft::UI::Dispatching::DispatcherQueue dispatcher,
-        std::function<void()> onFinished)
+    void GoogleTtsService::WorkerLoop()
     {
-        std::wstring tl = langCode.empty() || langCode == L"auto" ? L"en" : langCode;
-        std::vector<std::pair<std::wstring, std::wstring>> headers = {
-            { L"User-Agent", L"dTranslate/1.0 (Windows 11)" },
-            { L"Referer", L"https://translate.google.com/" }
-        };
-
-        for (size_t i = 0; i < chunks.size(); ++i)
+        // MCI mpegvideo uses a COM media driver that requires an STA thread.
+        winrt::init_apartment(winrt::apartment_type::single_threaded);
+        while (true)
         {
-            if (m_cancelRequested.load() || playSessionId != m_sessionCounter.load())
+            std::optional<Job> job;
             {
-                break;
+                std::unique_lock lock(m_mutex);
+                m_wakeup.wait(lock, [this] { return m_stopping || m_pending.has_value(); });
+                if (m_stopping) break;
+                job = std::move(m_pending);
+                m_pending.reset();
             }
 
-            auto const& chunk = chunks[i];
-            if (chunk.empty()) continue;
+            try { PlaybackWorker(*job); }
+            catch (...) { OutputDebugStringW(L"[dTran TTS] Playback failed.\n"); }
 
-            std::wstring encodedText = UrlEncode(chunk);
-            std::wstring url = L"https://translate.google.com/translate_tts?ie=UTF-8&tl=" +
-                tl + L"&client=tw-ob&q=" + encodedText;
-
-            auto response = HttpClient::Instance().Get(url, headers, 4000);
-
-            if (m_cancelRequested.load() || playSessionId != m_sessionCounter.load())
+            bool current;
             {
-                break;
+                std::lock_guard lock(m_mutex);
+                current = m_cancellation.get_token() == job->cancellation && !m_stopping;
+                if (current) m_isPlaying.store(false);
             }
-
-            if (!response.IsSuccess() || response.body.empty())
+            if (current && !job->cancellation.stop_requested() && job->onFinished)
             {
-                continue;
-            }
-
-            std::wstring aliasName = L"dtrans_tts_" + std::to_wstring(playSessionId) + L"_" + std::to_wstring(i);
-            auto tempFile = std::filesystem::temp_directory_path() / (aliasName + L".mp3");
-
-            try
-            {
-                std::ofstream out(tempFile, std::ios::binary | std::ios::trunc);
-                if (out.is_open())
+                auto complete = [token = job->cancellation, callback = std::move(job->onFinished)]()
                 {
-                    out.write(response.body.data(), response.body.size());
-                    out.close();
-
-                    std::wstring openCmd = L"open \"" + tempFile.wstring() + L"\" type mpegvideo alias " + aliasName;
-                    mciSendStringW(openCmd.c_str(), nullptr, 0, nullptr);
-
-                    if (!m_cancelRequested.load() && playSessionId == m_sessionCounter.load())
-                    {
-                        {
-                            std::lock_guard<std::mutex> lk(m_aliasMutex);
-                            m_currentAlias = aliasName;
-                        }
-
-                        // Non-blocking play command
-                        std::wstring playCmd = L"play " + aliasName;
-                        mciSendStringW(playCmd.c_str(), nullptr, 0, nullptr);
-
-                        wchar_t statusBuf[128] = {};
-                        std::wstring statusCmd = L"status " + aliasName + L" mode";
-
-                        // Responsive polling loop checking cancellation every 20ms
-                        while (!m_cancelRequested.load() && playSessionId == m_sessionCounter.load())
-                        {
-                            statusBuf[0] = 0;
-                            mciSendStringW(statusCmd.c_str(), statusBuf, _countof(statusBuf), nullptr);
-                            if (_wcsicmp(statusBuf, L"playing") != 0)
-                            {
-                                break;
-                            }
-                            Sleep(20);
-                        }
-
-                        {
-                            std::lock_guard<std::mutex> lk(m_aliasMutex);
-                            if (m_currentAlias == aliasName)
-                            {
-                                m_currentAlias.clear();
-                            }
-                        }
-                    }
-
-                    std::wstring stopCmd = L"stop " + aliasName;
-                    mciSendStringW(stopCmd.c_str(), nullptr, 0, nullptr);
-                    std::wstring closeCmd = L"close " + aliasName;
-                    mciSendStringW(closeCmd.c_str(), nullptr, 0, nullptr);
+                    if (!token.stop_requested()) callback();
+                };
+                try
+                {
+                    if (job->dispatcher) job->dispatcher.TryEnqueue(std::move(complete));
+                    else complete();
                 }
-
-                std::error_code ec;
-                std::filesystem::remove(tempFile, ec);
-            }
-            catch (...)
-            {
-                // Silently handle chunk playback failure
+                catch (...) { OutputDebugStringW(L"[dTran TTS] Completion failed.\n"); }
             }
         }
+        winrt::uninit_apartment();
+    }
 
-        if (playSessionId == m_sessionCounter.load())
+    void GoogleTtsService::PlaybackWorker(Job const& job)
+    {
+        auto token = job.cancellation;
+        std::wstring tl = job.langCode.empty() || job.langCode == L"auto" ? L"en" : job.langCode;
+
+        for (size_t i = 0; i < job.chunks.size() && !token.stop_requested(); ++i)
         {
-            m_isPlaying.store(false);
-            if (onFinished)
+            auto const& chunk = job.chunks[i];
+            if (chunk.empty()) continue;
+
+            std::wstring url = L"https://translate.google.com/translate_tts?ie=UTF-8&tl=" +
+                tl + L"&client=tw-ob&q=" + UrlEncode(chunk);
+            auto response = m_fetch(url, token);
+            if (token.stop_requested()) break;
+            if (!response.IsSuccess() || response.body.empty()) continue;
+
+            std::wstring alias = L"dtrans_tts_" + std::to_wstring(GetCurrentProcessId()) +
+                L"_" + std::to_wstring(job.sessionId) + L"_" + std::to_wstring(i);
+            auto path = std::filesystem::temp_directory_path() / (alias + L".mp3");
+
+            struct AudioFile
             {
-                if (dispatcher)
+                std::filesystem::path path;
+                std::wstring stopCommand;
+                std::wstring closeCommand;
+                bool opened{ false };
+                ~AudioFile()
                 {
-                    dispatcher.TryEnqueue([onFinished]() { onFinished(); });
+                    if (opened)
+                    {
+                        mciSendStringW(stopCommand.c_str(), nullptr, 0, nullptr);
+                        mciSendStringW(closeCommand.c_str(), nullptr, 0, nullptr);
+                    }
+                    std::error_code ec;
+                    std::filesystem::remove(path, ec);
                 }
-                else
-                {
-                    onFinished();
-                }
+            } audio{ path, L"stop " + alias, L"close " + alias };
+
+            std::ofstream out(path, std::ios::binary | std::ios::trunc);
+            out.write(response.body.data(), response.body.size());
+            out.close();
+            if (!out || token.stop_requested()) continue;
+
+            auto open = L"open \"" + path.wstring() + L"\" type mpegvideo alias " + alias;
+            audio.opened = mciSendStringW(open.c_str(), nullptr, 0, nullptr) == 0;
+            if (!audio.opened || token.stop_requested()) continue;
+            auto play = L"play " + alias;
+            if (mciSendStringW(play.c_str(), nullptr, 0, nullptr) != 0) continue;
+
+            wchar_t status[128]{};
+            auto statusCommand = L"status " + alias + L" mode";
+            std::condition_variable_any wake;
+            std::mutex waitMutex;
+            std::unique_lock waitLock(waitMutex);
+            while (!token.stop_requested())
+            {
+                status[0] = 0;
+                if (mciSendStringW(statusCommand.c_str(), status, _countof(status), nullptr) != 0 ||
+                    _wcsicmp(status, L"playing") != 0) break;
+                wake.wait_for(waitLock, token, std::chrono::milliseconds(20), [] { return false; });
             }
         }
     }
 
-    bool GoogleTtsService::Speak(
-        std::wstring const& text,
-        std::wstring const& langCode,
-        winrt::Microsoft::UI::Dispatching::DispatcherQueue dispatcher,
-        std::function<void()> onFinished)
+    bool GoogleTtsService::Speak(std::wstring const& text, std::wstring const& langCode,
+        winrt::Microsoft::UI::Dispatching::DispatcherQueue dispatcher, std::function<void()> onFinished)
     {
-        if (text.empty()) return false;
-
-        // Stop prior audio and terminate prior worker
-        Stop();
-
         auto chunks = SplitIntoChunks(text, 160);
         if (chunks.empty()) return false;
 
-        uint64_t currentSession = m_sessionCounter.load();
-        m_isPlaying.store(true);
-        m_cancelRequested.store(false);
-
-        std::unique_lock<std::mutex> lock(m_threadMutex);
-        m_workerThread = std::thread([this, chunks = std::move(chunks), langCode, currentSession, dispatcher, onFinished]()
+        std::stop_source cancellation;
+        std::stop_source previous;
+        std::optional<Job> discarded;
         {
-            PlaybackWorker(chunks, langCode, currentSession, dispatcher, onFinished);
-        });
-
+            std::lock_guard lock(m_mutex);
+            if (m_stopping) return false;
+            if (!m_worker.joinable()) m_worker = std::thread([this] { WorkerLoop(); });
+            previous = std::exchange(m_cancellation, cancellation);
+            discarded = std::move(m_pending);
+            m_pending = Job{ std::move(chunks), langCode, ++m_sessionCounter,
+                cancellation.get_token(), std::move(dispatcher), std::move(onFinished) };
+            m_isPlaying.store(true);
+        }
+        previous.request_stop();
+        m_wakeup.notify_one();
         return true;
     }
 }

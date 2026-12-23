@@ -33,13 +33,19 @@ namespace dTranslate::OCR
         HGDIOBJ hOldSrc = SelectObject(hSrcDC, hSrcBmp);
         HGDIOBJ hOldDst = SelectObject(hDstDC, hDstBmp);
 
-        BitBlt(hDstDC, 0, 0, width, height, hSrcDC, x, y, SRCCOPY);
+        BOOL copied = BitBlt(hDstDC, 0, 0, width, height, hSrcDC, x, y, SRCCOPY);
 
         SelectObject(hSrcDC, hOldSrc);
         SelectObject(hDstDC, hOldDst);
         DeleteDC(hSrcDC);
         DeleteDC(hDstDC);
         ReleaseDC(nullptr, hScreenDC);
+
+        if (!copied || !pBits)
+        {
+            if (hDstBmp) DeleteObject(hDstBmp);
+            return {};
+        }
 
         DWORD rowSize = width * 4;
         DWORD imageSize = rowSize * height;
@@ -86,7 +92,7 @@ namespace dTranslate::OCR
     void ScreenSnipper::StartSnipping(
         std::wstring const& langCode,
         winrt::Microsoft::UI::Dispatching::DispatcherQueue dispatcher,
-        std::function<void(std::wstring const& recognizedText, bool autoTranslate)> onResult)
+        std::function<void(OcrResult const& result, bool autoTranslate)> onResult)
     {
         if (m_hWnd != nullptr)
         {
@@ -107,7 +113,17 @@ namespace dTranslate::OCR
         HDC hMemDC = CreateCompatibleDC(hScreenDC);
         m_hScreenBmp = CreateCompatibleBitmap(hScreenDC, m_vw, m_vh);
         HGDIOBJ hOld = SelectObject(hMemDC, m_hScreenBmp);
-        BitBlt(hMemDC, 0, 0, m_vw, m_vh, hScreenDC, m_vx, m_vy, SRCCOPY);
+        if (!m_hScreenBmp || !BitBlt(hMemDC, 0, 0, m_vw, m_vh, hScreenDC, m_vx, m_vy, SRCCOPY))
+        {
+            SelectObject(hMemDC, hOld);
+            DeleteDC(hMemDC);
+            ReleaseDC(nullptr, hScreenDC);
+            CloseOverlay();
+            OcrResult result;
+            result.errorMessage = L"Screen capture failed.";
+            if (onResult) onResult(result, false);
+            return;
+        }
 
         // Pre-create dimmed base bitmap once
         m_hDimmedBmp = CreateCompatibleBitmap(hScreenDC, m_vw, m_vh);
@@ -168,6 +184,7 @@ namespace dTranslate::OCR
         // 3. Reset states
         m_isSelecting = false;
         m_selectionDone = false;
+        m_keyboardBtn = 0;
         m_selectedRect = { 0, 0, 0, 0 };
         m_hoveredBtn = 0;
 
@@ -184,6 +201,13 @@ namespace dTranslate::OCR
         {
             SetForegroundWindow(m_hWnd);
             SetFocus(m_hWnd);
+        }
+        else
+        {
+            CloseOverlay();
+            OcrResult result;
+            result.errorMessage = L"Unable to open screen capture.";
+            if (onResult) onResult(result, false);
         }
     }
 
@@ -212,6 +236,7 @@ namespace dTranslate::OCR
         }
         m_isSelecting = false;
         m_selectionDone = false;
+        m_keyboardBtn = 0;
         m_hoveredBtn = 0;
     }
 
@@ -306,10 +331,11 @@ namespace dTranslate::OCR
 
             auto const& loc = dTranslate::Storage::LocalizationManager::Instance();
             std::wstring bannerText = loc.Get(L"OcrInstruction");
+            bannerText += loc.GetCurrentLanguage() == L"ru" ? L"  ·  Пробел: выбор с клавиатуры" : L"  ·  Space: keyboard selection";
 
             int bannerH = static_cast<int>(36 * scale);
             int fontH = static_cast<int>(14 * scale);
-            int bannerW = static_cast<int>(340 * scale);
+            int bannerW = static_cast<int>(600 * scale);
             int bannerX = (m_vw - bannerW) / 2;
             int bannerY = static_cast<int>(40 * scale);
             int cornerR = static_cast<int>(8 * scale);
@@ -433,6 +459,12 @@ namespace dTranslate::OCR
 
             COLORREF btn3Bg = (m_hoveredBtn == 3) ? RGB(185, 28, 28) : RGB(45, 45, 48);
             DrawBtn(m_btnCancelRect, cancelText.c_str(), btn3Bg, RGB(220, 220, 220));
+            if (m_keyboardBtn)
+            {
+                RECT focus = m_keyboardBtn == 1 ? m_btnTranslateRect : m_keyboardBtn == 2 ? m_btnCopyRect : m_btnCancelRect;
+                InflateRect(&focus, -2, -2);
+                DrawFocusRect(hMemDC, &focus);
+            }
 
             SelectObject(hMemDC, hOldFont);
             DeleteObject(hFont);
@@ -561,12 +593,53 @@ namespace dTranslate::OCR
         }
     }
 
-    void ScreenSnipper::OnKeyDown(HWND, WPARAM wParam)
+    void ScreenSnipper::OnKeyDown(HWND hWnd, WPARAM wParam)
     {
-        if (wParam == VK_ESCAPE)
+        if (wParam == VK_ESCAPE) { CloseOverlay(); return; }
+        if (!m_selectionDone && wParam == VK_SPACE)
         {
-            CloseOverlay();
+            LONG width = (std::min)(m_vw, 240);
+            LONG height = (std::min)(m_vh, 120);
+            m_selectedRect = { (m_vw - width) / 2, (m_vh - height) / 2,
+                (m_vw + width) / 2, (m_vh + height) / 2 };
+            m_selectionDone = true;
+            m_keyboardBtn = 1;
         }
+        else if (m_selectionDone && wParam == VK_TAB)
+        {
+            m_keyboardBtn = (::GetKeyState(VK_SHIFT) & 0x8000)
+                ? (m_keyboardBtn <= 1 ? 3 : m_keyboardBtn - 1)
+                : (m_keyboardBtn % 3 + 1);
+        }
+        else if (m_selectionDone && wParam == VK_RETURN)
+        {
+            if (m_keyboardBtn == 3) CloseOverlay();
+            else ExecuteAction(m_keyboardBtn != 2);
+            return;
+        }
+        else if (m_selectionDone && wParam == 'C' && (::GetKeyState(VK_CONTROL) & 0x8000))
+        {
+            ExecuteAction(false);
+            return;
+        }
+        else if (m_selectionDone && wParam >= VK_LEFT && wParam <= VK_DOWN)
+        {
+            LONG dx = wParam == VK_LEFT ? -10 : wParam == VK_RIGHT ? 10 : 0;
+            LONG dy = wParam == VK_UP ? -10 : wParam == VK_DOWN ? 10 : 0;
+            auto& r = m_selectedRect;
+            if (::GetKeyState(VK_SHIFT) & 0x8000)
+            {
+                r.right = (std::max)(r.left + 11, (std::min)(static_cast<LONG>(m_vw), r.right + dx));
+                r.bottom = (std::max)(r.top + 11, (std::min)(static_cast<LONG>(m_vh), r.bottom + dy));
+            }
+            else
+            {
+                dx = (std::max)(-r.left, (std::min)(static_cast<LONG>(m_vw) - r.right, dx));
+                dy = (std::max)(-r.top, (std::min)(static_cast<LONG>(m_vh) - r.bottom, dy));
+                OffsetRect(&r, dx, dy);
+            }
+        }
+        InvalidateRect(hWnd, nullptr, FALSE);
     }
 
     void ScreenSnipper::ExecuteAction(bool autoTranslate)
@@ -591,18 +664,14 @@ namespace dTranslate::OCR
                 dispatcher,
                 [onResult, autoTranslate](OcrResult const& res)
                 {
-                    if (onResult)
-                    {
-                        if (res.success)
-                        {
-                            onResult(res.text, autoTranslate);
-                        }
-                        else
-                        {
-                            onResult(res.errorMessage, false);
-                        }
-                    }
+                    if (onResult) onResult(res, autoTranslate);
                 });
+        }
+        else if (onResult)
+        {
+            OcrResult result;
+            result.errorMessage = L"Screen capture failed.";
+            onResult(result, autoTranslate);
         }
     }
 }

@@ -7,7 +7,12 @@ $ErrorActionPreference = 'Stop'
 $repoRoot = $PSScriptRoot | Split-Path -Parent
 Set-Location $repoRoot
 
-$version = "1.2.5"
+[xml]$manifest = Get-Content (Join-Path $repoRoot "src\App\Package.appxmanifest")
+$manifestVersion = [version]$manifest.Package.Identity.Version
+$version = $manifestVersion.ToString(3)
+if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") {
+    throw "Release tag does not match package version $version."
+}
 
 Write-Host "==========================================================" -ForegroundColor Cyan
 Write-Host "       dTran $version - FULL RELEASE AND INSTALLER BUILD     " -ForegroundColor Cyan
@@ -60,7 +65,7 @@ Write-Host "Staging layout verified: $stagedCount files staged." -ForegroundColo
 
 # 4. Compile Inno Setup Installer
 Write-Host "`n[4/6] Compiling Setup.exe via Inno Setup ISCC..." -ForegroundColor Yellow
-$iscc = "C:\Users\denb\AppData\Local\Programs\Inno Setup 6\ISCC.exe"
+$iscc = Join-Path $env:LOCALAPPDATA "Programs\Inno Setup 6\ISCC.exe"
 if (-not (Test-Path $iscc)) {
     $iscc = Get-ChildItem -Path "C:\Program Files (x86)\Inno Setup*", "C:\Program Files\Inno Setup*", "$env:LOCALAPPDATA\Programs\Inno Setup*" -Filter "ISCC.exe" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName
 }
@@ -68,7 +73,7 @@ if (-not $iscc -or -not (Test-Path $iscc)) {
     throw "Inno Setup compiler (ISCC.exe) not found."
 }
 $issFile = Join-Path $repoRoot "installer\dTran-Setup.iss"
-& $iscc $issFile
+& $iscc "/DMyAppVersion=$version" $issFile
 if ($LASTEXITCODE -ne 0) { throw "ISCC compilation failed with exit code $LASTEXITCODE" }
 $setupOut = Join-Path $distDir "dTran-$version-x64-Setup.exe"
 $setupSize = [Math]::Round((Get-Item $setupOut).Length / 1MB, 2)
@@ -86,16 +91,12 @@ Write-Host "Portable archive generated: $zipOut ($zipSize MB)" -ForegroundColor 
 Write-Host "`n[6/6] Computing SHA-256 checksums..." -ForegroundColor Yellow
 $checksumFile = Join-Path $distDir "SHA256SUMS.txt"
 $artifacts = @("dTran-$version-x64-Setup.exe", "dTran-$version-x64-Portable.zip")
-if (Test-Path (Join-Path $distDir "dTran-$version-x64.msix")) {
-    $artifacts += "dTran-$version-x64.msix"
-}
 $lines = @()
 foreach ($art in $artifacts) {
     $artPath = Join-Path $distDir $art
-    if (Test-Path $artPath) {
-        $hash = (Get-FileHash -Path $artPath -Algorithm SHA256).Hash.ToLowerInvariant()
-        $lines += "$hash  $art"
-    }
+    if (-not (Test-Path $artPath)) { throw "Missing release artifact: $artPath" }
+    $hash = (Get-FileHash -Path $artPath -Algorithm SHA256).Hash.ToLowerInvariant()
+    $lines += "$hash  $art"
 }
 $lines | Set-Content -Path $checksumFile -Encoding utf8
 Write-Host "`nChecksums written to:" $checksumFile -ForegroundColor Cyan

@@ -74,5 +74,6 @@ namespace dTranslate::Translation
         static std::wstring GetBcp47Tag(std::wstring const& code);
         static int GetLanguageIndex(std::wstring const& code, bool isSource = false);
         static std::wstring DetectLanguage(std::wstring const& text);
+        static bool ShouldAutoTranslateClipboard(std::wstring const& text, std::wstring const& source, std::wstring const& target);
     };
 }

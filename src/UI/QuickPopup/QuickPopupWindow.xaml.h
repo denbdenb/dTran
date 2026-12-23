@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 #include "../../Storage/HistoryManager.h"
+#include "../../Translation/TranslationTypes.h"
 
 namespace winrt::dTranslate::implementation
 {
@@ -14,27 +15,41 @@ namespace winrt::dTranslate::implementation
         ~QuickPopupWindow();
 
         void SetSelectedText(winrt::hstring const& text);
-        void SetSelectedTextWithContext(winrt::hstring const& text, HWND sourceHwnd, bool hasSelection);
+        void SetSelectedTextWithContext(winrt::hstring const& text, HWND sourceHwnd, bool hasSelection, bool fromClipboard = false);
         void OnScreenSnippingOcr();
         std::wstring GetSourceLangCode();
 
     private:
         int m_selectedServiceIndex{ 0 };
+        int m_defaultServiceIndex{ 0 };
         std::vector<std::wstring> m_sourceLangCodes;
         std::vector<std::wstring> m_targetLangCodes;
         std::wstring m_lastDetectedSourceLang;
 
+        ::dTranslate::Translation::TranslationRequestState m_translationState;
+        bool m_resultIsTranslation{ false };
+        std::vector<::dTranslate::Translation::TranslationResult> m_results;
+        void DisplaySelectedResult();
+        void InvalidateTranslation();
+        void HidePopup();
         HWND m_sourceHwnd{ nullptr };
         bool m_hasSelectionContext{ false };
+        std::wstring m_originalSelection;
         bool m_inHistoryMode{ false };
         bool m_hasShownDeepLNotice{ false };
         std::vector<::dTranslate::Storage::HistoryItem> m_currentHistoryItems;
 
+        bool m_wideLayout{ false };
+        UINT m_minimumDpi{ 96 };
+        void UpdateAdaptiveLayout();
+        void InvokeTranslationAction();
+        void UpdateTranslationAction();
         void SetupEventHandlers();
         void PopulateLanguagesForService(int serviceId);
         void OnTranslateAsync();
+        void TranslateClipboardInput();
         void OnSwapLanguages();
-        void SelectService(int serviceId);
+        void SelectService(int serviceId, bool retranslate = true);
         HWND m_hwnd{ nullptr };
         void UpdateTitleBarColors(bool isDark);
         void ApplyTheme(std::wstring const& themeName);

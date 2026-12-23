@@ -1,9 +1,11 @@
-; Inno Setup Script for dTran 1.2.5 (x64)
+; Inno Setup Script for dTran (x64)
 ; Standard Windows 11 installation into C:\Program Files\dTran
 ; Pure unpackaged WinUI 3 desktop application (Self-Contained)
 
 #define MyAppName "dTran"
-#define MyAppVersion "1.2.5"
+#ifndef MyAppVersion
+  #error MyAppVersion must be supplied by scripts/build_installer.ps1
+#endif
 #define MyAppPublisher "denb"
 #define MyAppURL "https://github.com/denbdenb/dTran"
 #define MyAppExeName "dTranslate.exe"
@@ -22,7 +24,7 @@ DisableProgramGroupPage=yes
 DefaultGroupName={#MyAppName}
 PrivilegesRequired=admin
 OutputDir=..\dist
-OutputBaseFilename=dTran-1.2.5-x64-Setup
+OutputBaseFilename=dTran-{#MyAppVersion}-x64-Setup
 SetupIconFile=..\assets\app.ico
 UninstallDisplayIcon={app}\Assets\app.ico
 Compression=lzma2/ultra64

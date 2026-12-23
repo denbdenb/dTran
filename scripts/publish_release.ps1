@@ -1,9 +1,9 @@
 param(
     [string]$Token = $env:GITHUB_TOKEN,
     [string]$Repo = "denbdenb/dTran",
-    [string]$Tag = "v1.2.5",
-    [string]$Name = "dTran 1.2.5",
-    [string]$NotesPath = "scripts\release_notes_v1.2.5.md"
+    [string]$Tag,
+    [string]$Name,
+    [string]$NotesPath
 )
 
 if (-not $Token) {
@@ -11,6 +11,14 @@ if (-not $Token) {
 }
 
 $ErrorActionPreference = "Stop"
+$repoRoot = Split-Path -Parent $PSScriptRoot
+Set-Location $repoRoot
+[xml]$manifest = Get-Content (Join-Path $repoRoot "src\App\Package.appxmanifest")
+$version = ([version]$manifest.Package.Identity.Version).ToString(3)
+if (!$Tag) { $Tag = "v$version" }
+if ($Tag -ne "v$version") { throw "Release tag does not match package version $version." }
+if (!$Name) { $Name = "dTran $version" }
+if (!$NotesPath) { $NotesPath = "scripts\release_notes_v$version.md" }
 
 Write-Host "Publishing release $Tag for $Repo..." -ForegroundColor Cyan
 
@@ -55,13 +63,13 @@ $uploadBase = $release.upload_url -replace '\{\?name,label\}', ''
 
 $assets = @(
     @{
-        Path = "dist\dTran-1.2.5-x64-Setup.exe"
-        Name = "dTran-1.2.5-x64-Setup.exe"
+        Path = "dist\dTran-$version-x64-Setup.exe"
+        Name = "dTran-$version-x64-Setup.exe"
         ContentType = "application/octet-stream"
     },
     @{
-        Path = "dist\dTran-1.2.5-x64-Portable.zip"
-        Name = "dTran-1.2.5-x64-Portable.zip"
+        Path = "dist\dTran-$version-x64-Portable.zip"
+        Name = "dTran-$version-x64-Portable.zip"
         ContentType = "application/zip"
     },
     @{

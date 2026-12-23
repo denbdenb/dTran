@@ -14,6 +14,7 @@ namespace winrt::dTranslate::implementation
     private:
         HWND m_hwnd{ nullptr };
         bool m_isLoadingSettings{ false };
+        bool m_closed{ false };
         void UpdateTitleBarColors(bool isDark);
         void UpdateAutoStartStatus(::dTranslate::Storage::WindowsStartupState state);
         void LoadSettings();
@@ -21,7 +22,8 @@ namespace winrt::dTranslate::implementation
         void PopulateLanguageDropdowns();
         void ApplyTheme(std::wstring const& themeName);
         void ApplyLocalization();
-        void SaveSettings();
+        bool SaveSettings();
+        bool m_closeApproved{ false };
     };
 }
 

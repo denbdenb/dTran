@@ -34,9 +34,10 @@ jobs:
         with:
           files: |
             dist/dTran-*-Setup.exe
-            dist/dTran-*.msix
-            dist/dTran-*-Layout.zip
+            dist/dTran-*-Portable.zip
             dist/SHA256SUMS.txt
-          generate_release_notes: true
+          fail_on_unmatched_files: true
+          body_path: scripts/release_notes_${{ github.ref_name }}.md
+          generate_release_notes: false
           draft: false
           prerelease: false

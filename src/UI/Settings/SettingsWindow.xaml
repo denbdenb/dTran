@@ -20,10 +20,10 @@
         <Grid x:Name="SettingsTitleBar" Grid.Row="0" Background="Transparent" Margin="-18,-10,-18,6">
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="18,0,0,0" Spacing="8">
                 <Border Width="18" Height="18" CornerRadius="4" Background="#2563EB">
-                    <TextBlock Text="dT" Foreground="White" FontSize="10" FontWeight="Bold"
+                    <TextBlock Text="dT" Foreground="White" FontSize="13" FontWeight="Bold"
                                HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </Border>
-                <TextBlock x:Name="SettingsTitleTextBlock" Text="dTran Settings" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"
+                <TextBlock x:Name="SettingsTitleTextBlock" Text="dTran Settings" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"
                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
             </StackPanel>
         </Grid>
@@ -37,7 +37,7 @@
                     BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
                     CornerRadius="8" Padding="12,8,12,8">
                 <StackPanel Spacing="6">
-                    <TextBlock x:Name="SettingsSectionGeneralText" Text="General" FontSize="12" FontWeight="SemiBold" Foreground="#2563EB" />
+                    <TextBlock x:Name="SettingsSectionGeneralText" Text="General" FontSize="13" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
 
                     <!-- Theme Row -->
                     <Grid>
@@ -45,8 +45,8 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="175" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock x:Name="SettingsThemeLabel" Text="Theme" VerticalAlignment="Center" FontSize="12" TextWrapping="Wrap" />
-                        <ComboBox x:Name="ThemeCombo" Grid.Column="1" HorizontalAlignment="Stretch" Height="28" CornerRadius="4">
+                        <TextBlock x:Name="SettingsThemeLabel" Text="Theme" VerticalAlignment="Center" FontSize="13" TextWrapping="Wrap" />
+                        <ComboBox x:Name="ThemeCombo" AutomationProperties.Name="Theme" Grid.Column="1" HorizontalAlignment="Stretch" MinHeight="32" CornerRadius="4">
                             <ComboBoxItem x:Name="ThemeItemDefault" Content="System default" />
                             <ComboBoxItem x:Name="ThemeItemLight" Content="Light" />
                             <ComboBoxItem x:Name="ThemeItemDark" Content="Dark" />
@@ -59,8 +59,8 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="175" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock x:Name="SettingsAppLanguageLabel" Text="Application language" VerticalAlignment="Center" FontSize="12" TextWrapping="Wrap" />
-                        <ComboBox x:Name="AppLanguageCombo" Grid.Column="1" HorizontalAlignment="Stretch" Height="28" CornerRadius="4">
+                        <TextBlock x:Name="SettingsAppLanguageLabel" Text="Application language" VerticalAlignment="Center" FontSize="13" TextWrapping="Wrap" />
+                        <ComboBox x:Name="AppLanguageCombo" Grid.Column="1" HorizontalAlignment="Stretch" MinHeight="32" CornerRadius="4">
                             <ComboBoxItem Content="English" Tag="en" />
                             <ComboBoxItem Content="Русский" Tag="ru" />
                             <ComboBoxItem Content="Español" Tag="es" />
@@ -80,8 +80,8 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock x:Name="SettingsAutoStartLabel" Text="Start with Windows" VerticalAlignment="Center" FontSize="12" TextWrapping="Wrap" />
-                        <ToggleSwitch x:Name="AutoStartToggle" Grid.Column="1" HorizontalAlignment="Right" MinWidth="0" OnContent="" OffContent="" Margin="0,-6,0,-6" />
+                        <TextBlock x:Name="SettingsAutoStartLabel" Text="Start with Windows" VerticalAlignment="Center" FontSize="13" TextWrapping="Wrap" />
+                        <ToggleSwitch x:Name="AutoStartToggle" AutomationProperties.Name="Start with Windows" Grid.Column="1" HorizontalAlignment="Right" MinWidth="0" OnContent="" OffContent="" Margin="0,-6,0,-6" />
                     </Grid>
                 </StackPanel>
             </Border>
@@ -91,7 +91,7 @@
                     BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
                     CornerRadius="8" Padding="12,8,12,8">
                 <StackPanel Spacing="6">
-                    <TextBlock x:Name="SettingsSectionLanguagesText" Text="Languages &amp; Translation" FontSize="12" FontWeight="SemiBold" Foreground="#2563EB" />
+                    <TextBlock x:Name="SettingsSectionLanguagesText" Text="Languages &amp; Translation" FontSize="13" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
 
                     <Grid>
                         <Grid.ColumnDefinitions>
@@ -100,23 +100,28 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <StackPanel Grid.Column="0" Spacing="2">
-                            <TextBlock x:Name="SettingsDefaultSourceLabel" Text="Default source" FontSize="11" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-                            <ComboBox x:Name="DefaultSourceLangCombo" HorizontalAlignment="Stretch" Height="28" CornerRadius="4" />
+                            <TextBlock x:Name="SettingsDefaultSourceLabel" Text="Default source" FontSize="13" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                            <ComboBox x:Name="DefaultSourceLangCombo" AutomationProperties.Name="Default source language" HorizontalAlignment="Stretch" MinHeight="32" CornerRadius="4" />
                         </StackPanel>
                         <StackPanel Grid.Column="2" Spacing="2">
-                            <TextBlock x:Name="SettingsDefaultTargetLabel" Text="Default target" FontSize="11" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-                            <ComboBox x:Name="DefaultTargetLangCombo" HorizontalAlignment="Stretch" Height="28" CornerRadius="4" />
+                            <TextBlock x:Name="SettingsDefaultTargetLabel" Text="Default target" FontSize="13" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                            <ComboBox x:Name="DefaultTargetLangCombo" AutomationProperties.Name="Default target language" HorizontalAlignment="Stretch" MinHeight="32" CornerRadius="4" />
                         </StackPanel>
                     </Grid>
 
+                    <ComboBox x:Name="PrimaryServiceCombo" Header="Default provider" HorizontalAlignment="Stretch">
+                        <ComboBoxItem Content="Google" />
+                        <ComboBoxItem Content="Yandex" />
+                        <ComboBoxItem Content="DeepL" />
+                    </ComboBox>
                     <!-- Compare Translations ToggleSwitch -->
                     <Grid Margin="0,4,0,0">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock x:Name="SettingsCompareTranslationsLabel" Text="Compare Google and Yandex translations" VerticalAlignment="Center" FontSize="12" TextWrapping="Wrap" />
-                        <ToggleSwitch x:Name="CompareTranslationsToggle" Grid.Column="1" HorizontalAlignment="Right" MinWidth="0" OnContent="" OffContent="" Margin="0,-6,0,-6" />
+                        <TextBlock x:Name="SettingsCompareTranslationsLabel" Text="Compare translations" VerticalAlignment="Center" FontSize="13" TextWrapping="Wrap" />
+                        <ToggleSwitch x:Name="CompareTranslationsToggle" AutomationProperties.Name="Compare translations" Grid.Column="1" HorizontalAlignment="Right" MinWidth="0" OnContent="" OffContent="" Margin="0,-6,0,-6" />
                     </Grid>
                 </StackPanel>
             </Border>
@@ -126,7 +131,7 @@
                     BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
                     CornerRadius="8" Padding="12,8,12,8">
                 <StackPanel Spacing="6">
-                    <TextBlock x:Name="SettingsSectionHotkeysText" Text="Hotkeys" FontSize="12" FontWeight="SemiBold" Foreground="#2563EB" />
+                    <TextBlock x:Name="SettingsSectionHotkeysText" Text="Hotkeys" FontSize="13" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
 
                     <Grid>
                         <Grid.ColumnDefinitions>
@@ -134,12 +139,12 @@
                             <ColumnDefinition Width="130" />
                             <ColumnDefinition Width="34" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock x:Name="SettingsHotkeyTranslateLabel" Text="Translate selected" VerticalAlignment="Center" FontSize="12" TextWrapping="Wrap" />
-                        <TextBox x:Name="HotkeyTranslateBox" Grid.Column="1" Height="28" CornerRadius="4"
-                                 IsReadOnly="True" FontSize="11" TextAlignment="Center" ToolTipService.ToolTip="Click and press key combination" />
-                        <Button x:Name="ResetTranslateHotkeyBtn" Grid.Column="2" Width="28" Height="28" CornerRadius="4"
+                        <TextBlock x:Name="SettingsHotkeyTranslateLabel" Text="Translate selected" VerticalAlignment="Center" FontSize="13" TextWrapping="Wrap" />
+                        <TextBox x:Name="HotkeyTranslateBox" AutomationProperties.Name="Translate selection shortcut" Grid.Column="1" MinHeight="32" CornerRadius="4"
+                                 IsReadOnly="True" FontSize="13" TextAlignment="Center" ToolTipService.ToolTip="Click and press key combination" />
+                        <Button x:Name="ResetTranslateHotkeyBtn" AutomationProperties.Name="Reset translation shortcut" Grid.Column="2" Width="28" MinHeight="32" CornerRadius="4"
                                  Padding="0" Margin="6,0,0,0" ToolTipService.ToolTip="Reset to default (Ctrl+Alt+T)">
-                            <FontIcon Glyph="&#xE777;" FontSize="11" />
+                            <FontIcon Glyph="&#xE777;" FontSize="13" />
                         </Button>
                     </Grid>
 
@@ -149,19 +154,30 @@
                             <ColumnDefinition Width="130" />
                             <ColumnDefinition Width="34" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock x:Name="SettingsHotkeyOcrLabel" Text="Screen OCR &amp; translate" VerticalAlignment="Center" FontSize="12" TextWrapping="Wrap" />
-                        <TextBox x:Name="HotkeyOcrBox" Grid.Column="1" Height="28" CornerRadius="4"
-                                 IsReadOnly="True" FontSize="11" TextAlignment="Center" ToolTipService.ToolTip="Click and press key combination" />
-                        <Button x:Name="ResetOcrHotkeyBtn" Grid.Column="2" Width="28" Height="28" CornerRadius="4"
+                        <TextBlock x:Name="SettingsHotkeyOcrLabel" Text="Screen OCR &amp; translate" VerticalAlignment="Center" FontSize="13" TextWrapping="Wrap" />
+                        <TextBox x:Name="HotkeyOcrBox" AutomationProperties.Name="OCR shortcut" Grid.Column="1" MinHeight="32" CornerRadius="4"
+                                 IsReadOnly="True" FontSize="13" TextAlignment="Center" ToolTipService.ToolTip="Click and press key combination" />
+                        <Button x:Name="ResetOcrHotkeyBtn" AutomationProperties.Name="Reset OCR shortcut" Grid.Column="2" Width="28" MinHeight="32" CornerRadius="4"
                                 Padding="0" Margin="6,0,0,0" ToolTipService.ToolTip="Reset to default (Ctrl+Alt+O)">
-                            <FontIcon Glyph="&#xE777;" FontSize="11" />
+                            <FontIcon Glyph="&#xE777;" FontSize="13" />
                         </Button>
                     </Grid>
 
-                    <TextBlock x:Name="HotkeyStatusText" FontSize="10" Foreground="{ThemeResource TextFillColorTertiaryBrush}" Margin="0,-2,0,0" />
+                    <TextBlock x:Name="HotkeyStatusText" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" FontSize="13" Foreground="{ThemeResource TextFillColorTertiaryBrush}" Margin="0,-2,0,0" />
                 </StackPanel>
             </Border>
 
+            <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
+                    CornerRadius="8" Padding="12">
+                <StackPanel Spacing="8">
+                    <TextBlock x:Name="PrivacySectionTitle" Text="Privacy and history" FontWeight="SemiBold"/>
+                    <ToggleSwitch x:Name="SaveHistoryToggle" Header="Save translation history"/>
+                    <ToggleSwitch x:Name="CloseToTrayToggle" Header="Hide popup to tray on close"/>
+                    <TextBlock x:Name="ProviderPrivacyText" Text="Translation providers receive submitted text. Google and Yandex may use external fallback services." TextWrapping="Wrap" FontSize="13"/>
+                    <Button x:Name="ClearHistoryBtn" Content="Clear history"/>
+                </StackPanel>
+            </Border>
             <!-- Section 4: About -->
             <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                     BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
@@ -178,11 +194,11 @@
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <TextBlock Text="dTran" FontSize="13" FontWeight="Bold" />
-                            <TextBlock x:Name="SettingsAboutVersionText" Text="v1.2.5" FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                            <TextBlock x:Name="SettingsAboutVersionText" Text="v2.0.0" FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
                         </StackPanel>
-                        <TextBlock x:Name="SettingsAboutSubtitleText" Text="Lightweight system translator for Google &amp; Yandex" FontSize="11"
+                        <TextBlock x:Name="SettingsAboutSubtitleText" Text="Lightweight system translator for Google &amp; Yandex" FontSize="13"
                                    Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-                        <TextBlock x:Name="SettingsAboutAuthorText" Text="Created with ❤️ by denb" FontSize="10"
+                        <TextBlock x:Name="SettingsAboutAuthorText" Text="Created with ❤️ by denb" FontSize="13"
                                    Foreground="{ThemeResource TextFillColorTertiaryBrush}" Margin="0,1,0,0" />
                     </StackPanel>
                 </Grid>
@@ -192,7 +208,12 @@
 
         <!-- 2. Bottom Close / Done Button -->
         <Grid Grid.Row="2" Margin="0,10,0,0">
-            <Button x:Name="SettingsCloseBtn" HorizontalAlignment="Right" Width="90" Height="30" CornerRadius="4"
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock x:Name="SettingsSaveHint" VerticalAlignment="Center" TextWrapping="Wrap" FontSize="13" Margin="0,0,8,0" Text="Theme, language and startup apply immediately."/>
+            <Button x:Name="SettingsCloseBtn" Grid.Column="1" HorizontalAlignment="Right" MinWidth="150" MinHeight="34" CornerRadius="4"
                     Style="{StaticResource AccentButtonStyle}" Content="Close" />
         </Grid>
     </Grid>

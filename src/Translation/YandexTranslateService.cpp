@@ -20,6 +20,7 @@ namespace dTranslate::Translation
 
     TranslationResult YandexTranslateService::Translate(TranslationRequest const& request)
     {
+        if (request.cancellation.stop_requested()) return CancelledTranslation();
         TranslationResult result;
         result.serviceName = L"Yandex Translate (Web)";
         result.originalText = request.text;
@@ -76,6 +77,7 @@ namespace dTranslate::Translation
 
     TranslationResult YandexTranslateService::TranslateSingleChunk(TranslationRequest const& request)
     {
+        if (request.cancellation.stop_requested()) return CancelledTranslation();
         TranslationResult result;
         result.serviceName = L"Yandex Translate (Web)";
         result.originalText = request.text;
@@ -89,6 +91,7 @@ namespace dTranslate::Translation
 
         // 1. Primary: Yandex Browser Web endpoint (QTranslate reference)
         result = TranslateViaBrowserApi(request);
+        if (request.cancellation.stop_requested()) return CancelledTranslation();
         if (result.success && !result.translatedText.empty())
         {
             return result;
@@ -96,6 +99,7 @@ namespace dTranslate::Translation
 
         // 2. Fallback: Mozhi instance 1
         result = TranslateViaMozhi(request, L"https://mozhi.adminforge.de");
+        if (request.cancellation.stop_requested()) return CancelledTranslation();
         if (result.success && !result.translatedText.empty())
         {
             return result;
@@ -103,6 +107,7 @@ namespace dTranslate::Translation
 
         // 3. Fallback: Mozhi instance 2
         result = TranslateViaMozhi(request, L"https://mozhi.pussthecat.org");
+        if (request.cancellation.stop_requested()) return CancelledTranslation();
         if (result.success && !result.translatedText.empty())
         {
             return result;
@@ -110,6 +115,7 @@ namespace dTranslate::Translation
 
         // 4. Fallback: Trayslate legacy endpoint
         result = TranslateViaTrayslate(request);
+        if (request.cancellation.stop_requested()) return CancelledTranslation();
         if (result.success && !result.translatedText.empty())
         {
             return result;
@@ -149,7 +155,7 @@ namespace dTranslate::Translation
             { L"User-Agent", L"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/144.0.0.0 YaBrowser/26.3.0.0 Safari/537.36" }
         };
 
-        auto response = HttpClient::Instance().PostForm(url, formData, headers, 8000);
+        auto response = HttpClient::Instance().PostForm(url, formData, headers, 8000, request.cancellation);
 
         if (!response.IsSuccess())
         {
@@ -203,7 +209,7 @@ namespace dTranslate::Translation
             { L"User-Agent", L"dTranslate/1.0 (Windows 11)" }
         };
 
-        auto response = HttpClient::Instance().Get(url, headers, 8000);
+        auto response = HttpClient::Instance().Get(url, headers, 8000, request.cancellation);
 
         if (!response.IsSuccess())
         {
@@ -253,7 +259,7 @@ namespace dTranslate::Translation
             { L"User-Agent", L"Mozilla/5.0 (Windows NT 10.0; Win64; x64)" }
         };
 
-        auto response = HttpClient::Instance().Get(url, headers, 8000);
+        auto response = HttpClient::Instance().Get(url, headers, 8000, request.cancellation);
 
         if (!response.IsSuccess())
         {

@@ -22,7 +22,11 @@ namespace dTranslate::Storage
         static LocalizationManager& Instance();
 
         void SetLanguage(std::wstring const& langCode);
-        std::wstring const& GetCurrentLanguage() const { return m_currentLang; }
+        std::wstring GetCurrentLanguage() const
+        {
+            std::lock_guard lock(m_mutex);
+            return m_currentLang;
+        }
 
         std::wstring Get(std::wstring const& key) const;
         std::wstring Format(std::wstring const& key, std::wstring const& arg1) const;

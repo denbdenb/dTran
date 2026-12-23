@@ -12,11 +12,11 @@ namespace dTranslate::Storage
         const wchar_t* value;
     };
 
-    // en (84 entries)
+    // en (85 entries)
     static constexpr StringEntry s_strings_en[] = {
         { L"AboutCreatedBy", L"Created with ❤️ by denb" },
         { L"AboutSubtitle", L"Lightweight system translator for Google & Yandex" },
-        { L"AboutVersion", L"dTran v1.2.5" },
+        { L"AboutVersion", L"dTran v2.0.0" },
         { L"AppLanguage", L"Application language" },
         { L"AppTitle", L"dTran" },
         { L"AutoDetect", L"Auto-detect" },
@@ -24,7 +24,7 @@ namespace dTranslate::Storage
         { L"BtnTranslate", L"Translate" },
         { L"CharCountPlural", L"{0} chars" },
         { L"CharCountSingle", L"{0} char" },
-        { L"CompareTranslations", L"Compare Google and Yandex translations" },
+        { L"CompareTranslations", L"Compare translations" },
         { L"ComparisonHeader", L"--- Comparison ({0}) ---" },
         { L"DeepL", L"DeepL" },
         { L"DeepLNoticeDesc", L"Unofficial experimental client. Availability depends on web service. Do not send confidential personal data." },
@@ -59,6 +59,7 @@ namespace dTranslate::Storage
         { L"OcrNoTextFound", L"No text found on screen." },
         { L"RateLimited", L"Service is temporarily rate-limited. Please wait a moment." },
         { L"ResultPlaceholder", L"Translation will appear here..." },
+        { L"ResultTextHeader", L"Translation" },
         { L"SectionGeneral", L"General" },
         { L"SectionHotkeys", L"Hotkeys" },
         { L"SectionLanguages", L"Languages & Translation" },
@@ -100,11 +101,11 @@ namespace dTranslate::Storage
         { L"YandexTranslate", L"Yandex Translate" },
     };
 
-    // ru (84 entries)
+    // ru (85 entries)
     static constexpr StringEntry s_strings_ru[] = {
         { L"AboutCreatedBy", L"Created with ❤️ by denb" },
         { L"AboutSubtitle", L"Лёгкий системный переводчик для Google и Яндекс" },
-        { L"AboutVersion", L"dTran v1.2.5" },
+        { L"AboutVersion", L"dTran v2.0.0" },
         { L"AppLanguage", L"Язык интерфейса" },
         { L"AppTitle", L"dTran" },
         { L"AutoDetect", L"Автоопределение" },
@@ -112,7 +113,7 @@ namespace dTranslate::Storage
         { L"BtnTranslate", L"Перевести" },
         { L"CharCountPlural", L"{0} симв." },
         { L"CharCountSingle", L"{0} симв." },
-        { L"CompareTranslations", L"Сравнивать перевод Google и Яндекс" },
+        { L"CompareTranslations", L"Сравнить переводы" },
         { L"ComparisonHeader", L"--- Сравнение ({0}) ---" },
         { L"DeepL", L"DeepL" },
         { L"DeepLNoticeDesc", L"Неофициальный экспериментальный веб-провайдер. Доступность зависит от веб-сервиса. Не отправляйте конфиденциальные персональные данные." },
@@ -147,6 +148,7 @@ namespace dTranslate::Storage
         { L"OcrNoTextFound", L"Текст на экране не обнаружен." },
         { L"RateLimited", L"Сервис временно ограничил запросы. Пожалуйста, подождите." },
         { L"ResultPlaceholder", L"Здесь появится перевод..." },
+        { L"ResultTextHeader", L"Перевод" },
         { L"SectionGeneral", L"Основные" },
         { L"SectionHotkeys", L"Горячие клавиши" },
         { L"SectionLanguages", L"Языки и перевод" },
@@ -188,11 +190,11 @@ namespace dTranslate::Storage
         { L"YandexTranslate", L"Яндекс Переводчик" },
     };
 
-    // es (84 entries)
+    // es (85 entries)
     static constexpr StringEntry s_strings_es[] = {
         { L"AboutCreatedBy", L"Created with ❤️ by denb" },
         { L"AboutSubtitle", L"Traductor ligero de escritorio para Google y Yandex" },
-        { L"AboutVersion", L"dTran v1.2.5" },
+        { L"AboutVersion", L"dTran v2.0.0" },
         { L"AppLanguage", L"Idioma de la aplicación" },
         { L"AppTitle", L"dTran" },
         { L"AutoDetect", L"Detectar automáticamente" },
@@ -200,7 +202,7 @@ namespace dTranslate::Storage
         { L"BtnTranslate", L"Traducir" },
         { L"CharCountPlural", L"{0} caracteres" },
         { L"CharCountSingle", L"{0} carácter" },
-        { L"CompareTranslations", L"Comparar traducciones de Google y Yandex" },
+        { L"CompareTranslations", L"Comparar traductores" },
         { L"ComparisonHeader", L"--- Comparación ({0}) ---" },
         { L"DeepL", L"DeepL" },
         { L"DeepLNoticeDesc", L"Cliente experimental no oficial. Su disponibilidad depende del servicio web. No envíe datos confidenciales." },
@@ -235,6 +237,7 @@ namespace dTranslate::Storage
         { L"OcrNoTextFound", L"No se encontró texto en la pantalla." },
         { L"RateLimited", L"El servicio tiene límite temporal de solicitudes. Espere un momento." },
         { L"ResultPlaceholder", L"La traducción aparecerá aquí..." },
+        { L"ResultTextHeader", L"Traducción" },
         { L"SectionGeneral", L"General" },
         { L"SectionHotkeys", L"Accesos rápidos" },
         { L"SectionLanguages", L"Idiomas y traducción" },
@@ -276,11 +279,11 @@ namespace dTranslate::Storage
         { L"YandexTranslate", L"Traductor de Yandex" },
     };
 
-    // de (84 entries)
+    // de (85 entries)
     static constexpr StringEntry s_strings_de[] = {
         { L"AboutCreatedBy", L"Created with ❤️ by denb" },
         { L"AboutSubtitle", L"Leichtgewichtiger Desktop-Übersetzer für Google & Yandex" },
-        { L"AboutVersion", L"dTran v1.2.5" },
+        { L"AboutVersion", L"dTran v2.0.0" },
         { L"AppLanguage", L"Programmsprache" },
         { L"AppTitle", L"dTran" },
         { L"AutoDetect", L"Automatisch erkennen" },
@@ -288,7 +291,7 @@ namespace dTranslate::Storage
         { L"BtnTranslate", L"Übersetzen" },
         { L"CharCountPlural", L"{0} Zeichen" },
         { L"CharCountSingle", L"{0} Zeichen" },
-        { L"CompareTranslations", L"Übersetzungen von Google und Yandex vergleichen" },
+        { L"CompareTranslations", L"Übersetzer vergleichen" },
         { L"ComparisonHeader", L"--- Vergleich ({0}) ---" },
         { L"DeepL", L"DeepL" },
         { L"DeepLNoticeDesc", L"Inoffizieller experimenteller Client. Verfügbarkeit hängt vom Webdienst ab. Keine vertraulichen Daten senden." },
@@ -323,6 +326,7 @@ namespace dTranslate::Storage
         { L"OcrNoTextFound", L"Kein Text auf dem Bildschirm gefunden." },
         { L"RateLimited", L"Der Dienst ist vorübergehend überlastet. Bitte warten Sie einen Moment." },
         { L"ResultPlaceholder", L"Die Übersetzung wird hier angezeigt..." },
+        { L"ResultTextHeader", L"Übersetzung" },
         { L"SectionGeneral", L"Allgemein" },
         { L"SectionHotkeys", L"Tastenkombinationen" },
         { L"SectionLanguages", L"Sprachen & Übersetzung" },
@@ -364,11 +368,11 @@ namespace dTranslate::Storage
         { L"YandexTranslate", L"Yandex Übersetzer" },
     };
 
-    // fr (84 entries)
+    // fr (85 entries)
     static constexpr StringEntry s_strings_fr[] = {
         { L"AboutCreatedBy", L"Created with ❤️ by denb" },
         { L"AboutSubtitle", L"Traducteur de bureau léger pour Google et Yandex" },
-        { L"AboutVersion", L"dTran v1.2.5" },
+        { L"AboutVersion", L"dTran v2.0.0" },
         { L"AppLanguage", L"Langue de l'application" },
         { L"AppTitle", L"dTran" },
         { L"AutoDetect", L"Détection automatique" },
@@ -376,7 +380,7 @@ namespace dTranslate::Storage
         { L"BtnTranslate", L"Traduire" },
         { L"CharCountPlural", L"{0} caractères" },
         { L"CharCountSingle", L"{0} caractère" },
-        { L"CompareTranslations", L"Comparer les traductions de Google et Yandex" },
+        { L"CompareTranslations", L"Comparer les traducteurs" },
         { L"ComparisonHeader", L"--- Comparaison ({0}) ---" },
         { L"DeepL", L"DeepL" },
         { L"DeepLNoticeDesc", L"Client expérimental non officiel. Disponibilité dépendante du service web. N'envoyez pas de données confidentielles." },
@@ -411,6 +415,7 @@ namespace dTranslate::Storage
         { L"OcrNoTextFound", L"Aucun texte détecté à l'écran." },
         { L"RateLimited", L"Le service est temporairement saturé. Veuillez patienter un instant." },
         { L"ResultPlaceholder", L"La traduction apparaîtra ici..." },
+        { L"ResultTextHeader", L"Traduction" },
         { L"SectionGeneral", L"Général" },
         { L"SectionHotkeys", L"Raccourcis clavier" },
         { L"SectionLanguages", L"Langues et traduction" },
@@ -452,11 +457,11 @@ namespace dTranslate::Storage
         { L"YandexTranslate", L"Traducteur Yandex" },
     };
 
-    // pt-BR (84 entries)
+    // pt-BR (85 entries)
     static constexpr StringEntry s_strings_pt_BR[] = {
         { L"AboutCreatedBy", L"Created with ❤️ by denb" },
         { L"AboutSubtitle", L"Tradutor de desktop leve para Google e Yandex" },
-        { L"AboutVersion", L"dTran v1.2.5" },
+        { L"AboutVersion", L"dTran v2.0.0" },
         { L"AppLanguage", L"Idioma do aplicativo" },
         { L"AppTitle", L"dTran" },
         { L"AutoDetect", L"Detectar automaticamente" },
@@ -464,7 +469,7 @@ namespace dTranslate::Storage
         { L"BtnTranslate", L"Traduzir" },
         { L"CharCountPlural", L"{0} caracteres" },
         { L"CharCountSingle", L"{0} caractere" },
-        { L"CompareTranslations", L"Comparar traduções do Google e Yandex" },
+        { L"CompareTranslations", L"Comparar tradutores" },
         { L"ComparisonHeader", L"--- Comparação ({0}) ---" },
         { L"DeepL", L"DeepL" },
         { L"DeepLNoticeDesc", L"Cliente experimental não oficial. Disponibilidade depende do serviço web. Não envie dados pessoais confidenciais." },
@@ -499,6 +504,7 @@ namespace dTranslate::Storage
         { L"OcrNoTextFound", L"Nenhum texto encontrado na tela." },
         { L"RateLimited", L"O serviço atingiu o limite temporário de requisições. Aguarde um momento." },
         { L"ResultPlaceholder", L"A tradução aparecerá aqui..." },
+        { L"ResultTextHeader", L"Tradução" },
         { L"SectionGeneral", L"Geral" },
         { L"SectionHotkeys", L"Teclas de atalho" },
         { L"SectionLanguages", L"Idiomas e Tradução" },
@@ -540,11 +546,11 @@ namespace dTranslate::Storage
         { L"YandexTranslate", L"Yandex Tradutor" },
     };
 
-    // it (84 entries)
+    // it (85 entries)
     static constexpr StringEntry s_strings_it[] = {
         { L"AboutCreatedBy", L"Created with ❤️ by denb" },
         { L"AboutSubtitle", L"Traduttore desktop leggero per Google e Yandex" },
-        { L"AboutVersion", L"dTran v1.2.5" },
+        { L"AboutVersion", L"dTran v2.0.0" },
         { L"AppLanguage", L"Lingua dell'applicazione" },
         { L"AppTitle", L"dTran" },
         { L"AutoDetect", L"Rilevamento automatico" },
@@ -552,7 +558,7 @@ namespace dTranslate::Storage
         { L"BtnTranslate", L"Traduci" },
         { L"CharCountPlural", L"{0} caratteri" },
         { L"CharCountSingle", L"{0} carattere" },
-        { L"CompareTranslations", L"Confronta le traduzioni di Google e Yandex" },
+        { L"CompareTranslations", L"Confronta i traduttori" },
         { L"ComparisonHeader", L"--- Confronto ({0}) ---" },
         { L"DeepL", L"DeepL" },
         { L"DeepLNoticeDesc", L"Client sperimentale non ufficiale. La disponibilità dipende dal servizio web. Non inviare dati personali riservati." },
@@ -587,6 +593,7 @@ namespace dTranslate::Storage
         { L"OcrNoTextFound", L"Nessun testo trovato sullo schermo." },
         { L"RateLimited", L"Il servizio è temporaneamente limitato. Attendi un momento." },
         { L"ResultPlaceholder", L"La traduzione apparirà qui..." },
+        { L"ResultTextHeader", L"Traduzione" },
         { L"SectionGeneral", L"Generale" },
         { L"SectionHotkeys", L"Tasti di scelta rapida" },
         { L"SectionLanguages", L"Lingue e traduzione" },
@@ -628,11 +635,11 @@ namespace dTranslate::Storage
         { L"YandexTranslate", L"Traduttore Yandex" },
     };
 
-    // ja (84 entries)
+    // ja (85 entries)
     static constexpr StringEntry s_strings_ja[] = {
         { L"AboutCreatedBy", L"Created with ❤️ by denb" },
         { L"AboutSubtitle", L"Google & Yandex 向けの軽量デスクトップ翻訳ツール" },
-        { L"AboutVersion", L"dTran v1.2.5" },
+        { L"AboutVersion", L"dTran v2.0.0" },
         { L"AppLanguage", L"アプリの言語" },
         { L"AppTitle", L"dTran" },
         { L"AutoDetect", L"言語を自動検出" },
@@ -640,7 +647,7 @@ namespace dTranslate::Storage
         { L"BtnTranslate", L"翻訳" },
         { L"CharCountPlural", L"{0} 文字" },
         { L"CharCountSingle", L"{0} 文字" },
-        { L"CompareTranslations", L"Google と Yandex の翻訳を比較" },
+        { L"CompareTranslations", L"翻訳サービスを比較" },
         { L"ComparisonHeader", L"--- 比較 ({0}) ---" },
         { L"DeepL", L"DeepL" },
         { L"DeepLNoticeDesc", L"非公式の実験的クライアントです。利用可否はWebサービスに依存します。機密情報を送信しないでください。" },
@@ -675,6 +682,7 @@ namespace dTranslate::Storage
         { L"OcrNoTextFound", L"画面上にテキストが見つかりませんでした。" },
         { L"RateLimited", L"サービスの利用制限に達しました。しばらくお待ちください。" },
         { L"ResultPlaceholder", L"翻訳結果がここに表示されます..." },
+        { L"ResultTextHeader", L"翻訳" },
         { L"SectionGeneral", L"一般" },
         { L"SectionHotkeys", L"ホットキー" },
         { L"SectionLanguages", L"言語と翻訳" },
@@ -716,11 +724,11 @@ namespace dTranslate::Storage
         { L"YandexTranslate", L"Yandex翻訳" },
     };
 
-    // ko (84 entries)
+    // ko (85 entries)
     static constexpr StringEntry s_strings_ko[] = {
         { L"AboutCreatedBy", L"Created with ❤️ by denb" },
         { L"AboutSubtitle", L"Google 및 Yandex를 위한 경량 데스크톱 번역기" },
-        { L"AboutVersion", L"dTran v1.2.5" },
+        { L"AboutVersion", L"dTran v2.0.0" },
         { L"AppLanguage", L"애플리케이션 언어" },
         { L"AppTitle", L"dTran" },
         { L"AutoDetect", L"언어 자동 감지" },
@@ -728,7 +736,7 @@ namespace dTranslate::Storage
         { L"BtnTranslate", L"번역" },
         { L"CharCountPlural", L"{0} 자" },
         { L"CharCountSingle", L"{0} 자" },
-        { L"CompareTranslations", L"Google 및 Yandex 번역 비교" },
+        { L"CompareTranslations", L"번역 서비스 비교" },
         { L"ComparisonHeader", L"--- 비교 ({0}) ---" },
         { L"DeepL", L"DeepL" },
         { L"DeepLNoticeDesc", L"비공식 실험적 클라이언트입니다. 사용 가능 여부는 웹 서비스에 따릅니다. 기밀 개인 정보를 전송하지 마세요." },
@@ -763,6 +771,7 @@ namespace dTranslate::Storage
         { L"OcrNoTextFound", L"화면에서 텍스트를 찾을 수 없습니다." },
         { L"RateLimited", L"서비스 요청 빈도가 일시적으로 제한되었습니다. 잠시 후 다시 시도하세요." },
         { L"ResultPlaceholder", L"번역 결과가 여기에 표시됩니다..." },
+        { L"ResultTextHeader", L"번역" },
         { L"SectionGeneral", L"일반" },
         { L"SectionHotkeys", L"단축키" },
         { L"SectionLanguages", L"언어 및 번역" },
@@ -804,11 +813,11 @@ namespace dTranslate::Storage
         { L"YandexTranslate", L"Yandex 번역" },
     };
 
-    // zh-Hans (84 entries)
+    // zh-Hans (85 entries)
     static constexpr StringEntry s_strings_zh_Hans[] = {
         { L"AboutCreatedBy", L"Created with ❤️ by denb" },
         { L"AboutSubtitle", L"适用于 Google 与 Yandex 的轻量级桌面翻译工具" },
-        { L"AboutVersion", L"dTran v1.2.5" },
+        { L"AboutVersion", L"dTran v2.0.0" },
         { L"AppLanguage", L"界面语言" },
         { L"AppTitle", L"dTran" },
         { L"AutoDetect", L"自动检测" },
@@ -816,7 +825,7 @@ namespace dTranslate::Storage
         { L"BtnTranslate", L"翻译" },
         { L"CharCountPlural", L"{0} 字符" },
         { L"CharCountSingle", L"{0} 字符" },
-        { L"CompareTranslations", L"对比 Google 和 Yandex 翻译" },
+        { L"CompareTranslations", L"对比翻译服务" },
         { L"ComparisonHeader", L"--- 对比 ({0}) ---" },
         { L"DeepL", L"DeepL" },
         { L"DeepLNoticeDesc", L"非官方实验性客户端。可用性取决于网页端服务。请勿发送机密个人数据。" },
@@ -851,6 +860,7 @@ namespace dTranslate::Storage
         { L"OcrNoTextFound", L"屏幕上未检测到文本。" },
         { L"RateLimited", L"服务请求过于频繁，请稍候再试。" },
         { L"ResultPlaceholder", L"翻译将显示在此处..." },
+        { L"ResultTextHeader", L"翻译" },
         { L"SectionGeneral", L"常规" },
         { L"SectionHotkeys", L"快捷键" },
         { L"SectionLanguages", L"语言与翻译" },
@@ -894,7 +904,7 @@ namespace dTranslate::Storage
 
     static const StringEntry* GetTableForLanguage(std::wstring_view langCode, size_t& outCount)
     {
-        outCount = 84;
+        outCount = std::size(s_strings_en);
         if (langCode == L"en") return s_strings_en;
         if (langCode == L"ru") return s_strings_ru;
         if (langCode == L"es") return s_strings_es;
@@ -964,20 +974,19 @@ namespace dTranslate::Storage
 
     void LocalizationManager::SetLanguage(std::wstring const& langCode)
     {
-        std::lock_guard<std::mutex> lock(m_mutex);
-        if (IsValidLanguage(langCode))
+        std::map<uintptr_t, LocalizationObserver> observers;
+        std::wstring language;
         {
-            if (m_currentLang != langCode)
-            {
-                m_currentLang = langCode;
-                for (auto const& [key, cb] : m_observers)
-                {
-                    if (cb)
-                    {
-                        cb(m_currentLang);
-                    }
-                }
-            }
+            std::lock_guard<std::mutex> lock(m_mutex);
+            if (!IsValidLanguage(langCode) || m_currentLang == langCode) return;
+            language = langCode;
+            observers = m_observers;
+            m_currentLang = language;
+        }
+
+        for (auto const& [key, cb] : observers)
+        {
+            if (cb) cb(language);
         }
     }
 
@@ -996,7 +1005,7 @@ namespace dTranslate::Storage
         }
 
         // Fallback to English table
-        const wchar_t* valEn = LookupInTable(s_strings_en, 84, key);
+        const wchar_t* valEn = LookupInTable(s_strings_en, std::size(s_strings_en), key);
         if (valEn)
         {
             return valEn;

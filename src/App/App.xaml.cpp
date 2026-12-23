@@ -7,6 +7,9 @@
 #include "../UI/Tray/TrayMenuManager.h"
 #include "../OCR/ScreenSnipper.h"
 #include "../Storage/SettingsManager.h"
+#include "../Storage/LocalizationManager.h"
+#include "../Translation/TranslationManager.h"
+#include "../Audio/GoogleTtsService.h"
 #include <microsoft.ui.xaml.window.h>
 #include <winrt/Microsoft.Windows.AppLifecycle.h>
 #include <appmodel.h>
@@ -59,6 +62,7 @@ namespace winrt::dTranslate::implementation
 
     App::~App()
     {
+        s_currentApp = nullptr;
         if (m_hSingleInstanceMutex)
         {
             ReleaseMutex(m_hSingleInstanceMutex);
@@ -128,7 +132,7 @@ namespace winrt::dTranslate::implementation
         m_settingsWindow.Activate();
     }
 
-    void App::ShowOrActivateQuickPopup(std::wstring const& text, HWND sourceHwnd, bool hasSelection)
+    void App::ShowOrActivateQuickPopup(std::wstring const& text, HWND sourceHwnd, bool hasSelection, bool fromClipboard)
     {
         LogAppDebug(L"App::ShowOrActivateQuickPopup enter (text len: %zu)", text.length());
         if (!m_popupWindow)
@@ -147,7 +151,7 @@ namespace winrt::dTranslate::implementation
         {
             if (!text.empty() || hasSelection)
             {
-                popupImpl->SetSelectedTextWithContext(winrt::hstring(text), sourceHwnd, hasSelection);
+                popupImpl->SetSelectedTextWithContext(winrt::hstring(text), sourceHwnd, hasSelection, fromClipboard);
             }
         }
 
@@ -175,20 +179,31 @@ namespace winrt::dTranslate::implementation
         ::dTranslate::OCR::ScreenSnipper::Instance().StartSnipping(
             langCode,
             dispatcher,
-            [this](std::wstring const& recognizedText, bool autoTranslate)
+            [weak = get_weak()](::dTranslate::OCR::OcrResult const& result, bool autoTranslate)
             {
+                auto self = weak.get();
+                if (!self) return;
+                using ::dTranslate::OCR::OcrStatus;
+                if (result.status != OcrStatus::Success)
+                {
+                    auto& loc = ::dTranslate::Storage::LocalizationManager::Instance();
+                    auto message = result.status == OcrStatus::Empty
+                        ? loc.Get(L"OcrNoTextFound") : loc.Format(L"OcrFailed", result.errorMessage);
+                    MessageBoxW(nullptr, message.c_str(), loc.Get(L"AppTitle").c_str(), MB_OK | MB_ICONWARNING);
+                    return;
+                }
                 if (autoTranslate)
                 {
-                    if (!recognizedText.empty())
-                    {
-                        ShowOrActivateQuickPopup(recognizedText, nullptr, false);
-                    }
+                    self->ShowOrActivateQuickPopup(result.text, nullptr, false);
                 }
                 else
                 {
-                    if (!recognizedText.empty())
+                    if (!::dTranslate::Windows::ClipboardHelper::SetText(result.text))
                     {
-                        ::dTranslate::Windows::ClipboardHelper::SetText(recognizedText);
+                        auto& loc = ::dTranslate::Storage::LocalizationManager::Instance();
+                        auto message = ::dTranslate::Windows::ClipboardStatusMessage(
+                            ::dTranslate::Windows::ClipboardStatus::WriteFailed, loc.GetCurrentLanguage() == L"ru");
+                        MessageBoxW(nullptr, message.c_str(), loc.Get(L"AppTitle").c_str(), MB_OK | MB_ICONWARNING);
                     }
                 }
             });
@@ -245,6 +260,10 @@ namespace winrt::dTranslate::implementation
 
             trayMenu.SetOnExit([this]()
             {
+                ::dTranslate::Translation::TranslationManager::Instance().Cancel();
+                ::dTranslate::Audio::GoogleTtsService::Instance().Stop();
+                ::dTranslate::Translation::TranslationManager::Instance().Shutdown();
+                ::dTranslate::Audio::GoogleTtsService::Instance().Shutdown();
                 Exit();
             });
 
@@ -261,6 +280,11 @@ namespace winrt::dTranslate::implementation
             win.SetOnTranslateSelection([this](std::wstring const& text, HWND sourceHwnd, bool hasSelection)
             {
                 ShowOrActivateQuickPopup(text, sourceHwnd, hasSelection);
+            });
+
+            win.SetOnCopiedText([this](std::wstring const& text, HWND sourceHwnd, bool editable)
+            {
+                ShowOrActivateQuickPopup(text, sourceHwnd, editable, true);
             });
 
             win.SetOnTranslateClipboard([this]()
@@ -281,6 +305,10 @@ namespace winrt::dTranslate::implementation
 
             win.SetOnExit([this]()
             {
+                ::dTranslate::Translation::TranslationManager::Instance().Cancel();
+                ::dTranslate::Audio::GoogleTtsService::Instance().Stop();
+                ::dTranslate::Translation::TranslationManager::Instance().Shutdown();
+                ::dTranslate::Audio::GoogleTtsService::Instance().Shutdown();
                 Exit();
             });
 

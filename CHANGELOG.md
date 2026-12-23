@@ -2,6 +2,24 @@
 
 All notable changes to **dTran** are documented in this file.
 
+## [2.0.0] — 2026-12-22
+
+### Added
+- Automatic translation on external Ctrl+C and clipboard paste, using the preferred provider and skipping same-language input.
+- Independent Google, Yandex and DeepL comparison results, cancellation, explicit operation states and history recording preference.
+- DPI-aware minimum popup size, adaptive text panels, floating actions, compact toolbar, system accent colors and improved accessibility.
+
+### Changed
+- Improved QuickPopup, history and settings layouts, primary provider preferences, system theme and close-to-tray behavior.
+- Improved selection capture and revalidation for editable browser and native controls, and responsive TTS cancellation.
+- Transactional hotkey registration, thread-safe settings/history persistence and independent HTTP request lifetimes.
+- More robust WinHTTP error handling, response limits and Retry-After processing.
+- Clipboard transactions preserve supported formats and detect external clipboard changes.
+- Explicit OCR and translation failure states, safe Unicode chunking, localization callback synchronization and background task lifetime management.
+- Isolated regression tests, version consistency checks, release artifact paths and build failure propagation.
+
+---
+
 ## [1.2.5] — 2026-10-10
 
 ### Added

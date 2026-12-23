@@ -22,4 +22,11 @@ Start-Sleep -Milliseconds 200
     -p:PreferredToolArchitecture=x64 `
     -p:Configuration=$Configuration -p:Platform=x64
 if ($LASTEXITCODE -ne 0) { throw "Build failed (exit code $LASTEXITCODE)." }
+[xml]$manifest = Get-Content 'src\App\Package.appxmanifest'
+$expectedVersion = [version]$manifest.Package.Identity.Version
+$binary = Get-Item "build\bin\x64\$Configuration\dTranslate.exe"
+if ([version]$binary.VersionInfo.FileVersion -ne $expectedVersion -or
+    $binary.VersionInfo.ProductVersion -ne $expectedVersion.ToString(3)) {
+    throw "Executable version does not match package manifest $expectedVersion."
+}
 Write-Host "Build OK: build\bin\x64\$Configuration" -ForegroundColor Green

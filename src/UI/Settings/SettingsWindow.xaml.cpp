@@ -6,6 +6,7 @@
 
 #include "../../Storage/SettingsManager.h"
 #include "../../Storage/LocalizationManager.h"
+#include "../../Storage/HistoryManager.h"
 #include "../../Translation/LanguageCatalog.h"
 #include "../../Windows/WindowsIntegration.h"
 #include <winrt/Microsoft.UI.Windowing.h>
@@ -105,7 +106,9 @@ namespace winrt::dTranslate::implementation
 
         if (auto presenter = AppWindow().Presenter().try_as<Microsoft::UI::Windowing::OverlappedPresenter>())
         {
-            presenter.IsResizable(false);
+            presenter.IsResizable(true);
+            presenter.PreferredMinimumWidth(static_cast<int>(340 * scale));
+            presenter.PreferredMinimumHeight(static_cast<int>(380 * scale));
             presenter.IsMinimizable(false);
             presenter.IsMaximizable(false);
         }
@@ -113,9 +116,14 @@ namespace winrt::dTranslate::implementation
         ExtendsContentIntoTitleBar(true);
         SetTitleBar(SettingsTitleBar());
 
+        AppWindow().Closing([this](auto&&, Microsoft::UI::Windowing::AppWindowClosingEventArgs const& args)
+        {
+            if (!m_closeApproved && !SaveSettings()) args.Cancel(true);
+        });
+
         Closed([this](auto&&, auto&&)
         {
-            SaveSettings();
+            m_closed = true;
             ::SetProcessWorkingSetSize(::GetCurrentProcess(), (SIZE_T)-1, (SIZE_T)-1);
         });
 
@@ -133,11 +141,12 @@ namespace winrt::dTranslate::implementation
             });
         }
 
-        LocalizationManager::Instance().RegisterObserver(reinterpret_cast<uintptr_t>(this), [this](std::wstring const&)
+        LocalizationManager::Instance().RegisterObserver(reinterpret_cast<uintptr_t>(this),
+            [weak = get_weak(), dispatcher = DispatcherQueue()](std::wstring const&)
         {
-            DispatcherQueue().TryEnqueue([this]()
+            dispatcher.TryEnqueue([weak]()
             {
-                ApplyLocalization();
+                if (auto self = weak.get(); self && !self->m_closed) self->ApplyLocalization();
             });
         });
 
@@ -191,6 +200,25 @@ namespace winrt::dTranslate::implementation
 
         if (auto titleBar = AppWindow().TitleBar())
         {
+            HIGHCONTRASTW contrast{ sizeof(HIGHCONTRASTW) };
+            if (SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof(contrast), &contrast, 0) &&
+                (contrast.dwFlags & HCF_HIGHCONTRASTON))
+            {
+                auto color = [](int index)
+                {
+                    COLORREF value = GetSysColor(index);
+                    return Microsoft::UI::ColorHelper::FromArgb(255, GetRValue(value), GetGValue(value), GetBValue(value));
+                };
+                titleBar.ButtonBackgroundColor(color(COLOR_WINDOW));
+                titleBar.ButtonForegroundColor(color(COLOR_WINDOWTEXT));
+                titleBar.ButtonHoverBackgroundColor(color(COLOR_HIGHLIGHT));
+                titleBar.ButtonHoverForegroundColor(color(COLOR_HIGHLIGHTTEXT));
+                titleBar.ButtonPressedBackgroundColor(color(COLOR_HIGHLIGHT));
+                titleBar.ButtonPressedForegroundColor(color(COLOR_HIGHLIGHTTEXT));
+                titleBar.ButtonInactiveBackgroundColor(color(COLOR_WINDOW));
+                titleBar.ButtonInactiveForegroundColor(color(COLOR_WINDOWTEXT));
+                return;
+            }
             if (isDark)
             {
                 // Dark Theme: Bright white close button glyph with subtle white hover/pressed states
@@ -279,6 +307,10 @@ namespace winrt::dTranslate::implementation
         m_isLoadingSettings = true;
         auto const& settings = SettingsManager::Instance().GetSettings();
         CompareTranslationsToggle().IsOn(settings.compareTranslations);
+        SaveHistoryToggle().IsOn(settings.saveHistory);
+        CloseToTrayToggle().IsOn(settings.closeToTray);
+        if (!settings.enableExperimentalDeepL) PrimaryServiceCombo().Items().RemoveAt(2);
+        PrimaryServiceCombo().SelectedIndex(settings.primaryService);
 
         auto startupState = SettingsManager::GetStartupTaskState();
         bool isStartupEnabled = (startupState == WindowsStartupState::Enabled ||
@@ -323,7 +355,8 @@ namespace winrt::dTranslate::implementation
         // 0. AutoStart toggle handler with real Windows StartupTask API
         AutoStartToggle().Toggled([this](auto&& sender, auto&&) -> winrt::fire_and_forget
         {
-            if (m_isLoadingSettings) co_return;
+            if (m_isLoadingSettings || m_closed) co_return;
+            auto self = get_strong();
 
             auto toggle = sender.as<ToggleSwitch>();
             bool wantEnable = toggle.IsOn();
@@ -332,27 +365,17 @@ namespace winrt::dTranslate::implementation
             auto rawState = co_await SettingsManager::SetStartWithWindowsAsync(wantEnable);
             auto state = static_cast<WindowsStartupState>(rawState);
 
+            bool enabled = wantEnable
+                ? (state == WindowsStartupState::Enabled || state == WindowsStartupState::EnabledByPolicy)
+                : state != WindowsStartupState::Disabled;
+            SettingsManager::Instance().UpdateAutoStart(enabled);
+            if (self->m_closed) co_return;
+
             toggle.IsEnabled(true);
-            m_isLoadingSettings = true;
-            if (wantEnable)
-            {
-                bool succeeded = (state == WindowsStartupState::Enabled || state == WindowsStartupState::EnabledByPolicy);
-                toggle.IsOn(succeeded);
-                auto s = SettingsManager::Instance().GetSettings();
-                s.autoStart = succeeded;
-                SettingsManager::Instance().UpdateSettings(s);
-                UpdateAutoStartStatus(state);
-            }
-            else
-            {
-                bool isOff = (state == WindowsStartupState::Disabled);
-                toggle.IsOn(!isOff);
-                auto s = SettingsManager::Instance().GetSettings();
-                s.autoStart = !isOff;
-                SettingsManager::Instance().UpdateSettings(s);
-                UpdateAutoStartStatus(state);
-            }
-            m_isLoadingSettings = false;
+            self->m_isLoadingSettings = true;
+            toggle.IsOn(enabled);
+            self->UpdateAutoStartStatus(state);
+            self->m_isLoadingSettings = false;
         });
 
         // 0b. Close on Escape key
@@ -360,8 +383,11 @@ namespace winrt::dTranslate::implementation
         {
             if (args.Key() == Windows::System::VirtualKey::Escape)
             {
-                SaveSettings();
-                Close();
+                if (SaveSettings())
+                {
+                    m_closeApproved = true;
+                    Close();
+                }
                 args.Handled(true);
             }
         });
@@ -370,7 +396,7 @@ namespace winrt::dTranslate::implementation
         ThemeCombo().SelectionChanged([this](auto&&, auto&&)
         {
             int idx = ThemeCombo().SelectedIndex();
-            std::wstring themeName = L"Default";
+            std::wstring themeName = L"System";
             if (idx == 1) themeName = L"Light";
             else if (idx == 2) themeName = L"Dark";
 
@@ -419,6 +445,11 @@ namespace winrt::dTranslate::implementation
                 bool alt = (GetKeyState(VK_MENU) & 0x8000) != 0;
                 bool shift = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
                 bool win = (GetKeyState(VK_LWIN) & 0x8000) != 0 || (GetKeyState(VK_RWIN) & 0x8000) != 0;
+
+                // Leave ordinary Tab/Shift+Tab and Escape to window navigation.
+                if (vk == Windows::System::VirtualKey::Escape ||
+                    (vk == Windows::System::VirtualKey::Tab && !ctrl && !alt && !win)) return;
+                if (!ctrl && !alt && !shift && !win) return;
 
                 std::wstring combo;
                 if (ctrl) combo += L"Ctrl+";
@@ -480,15 +511,26 @@ namespace winrt::dTranslate::implementation
             HotkeyStatusText().Text(winrt::hstring(loc.Get(L"HotkeyResetSuccess")));
         });
 
+        ClearHistoryBtn().Click([this](auto&&, auto&&)
+        {
+            auto russian = LocalizationManager::Instance().GetCurrentLanguage() == L"ru";
+            if (MessageBoxW(nullptr, russian ? L"Очистить всю историю переводов?" : L"Clear all translation history?",
+                L"dTran", MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) == IDYES)
+                HistoryManager::Instance().Clear();
+        });
+
         // 5. Close button
         SettingsCloseBtn().Click([this](auto&&, auto&&)
         {
-            SaveSettings();
-            Close();
+            if (SaveSettings())
+            {
+                m_closeApproved = true;
+                Close();
+            }
         });
     }
 
-    void SettingsWindow::SaveSettings()
+    bool SettingsWindow::SaveSettings()
     {
         std::wstring hkTrans = HotkeyTranslateBox().Text().c_str();
         std::wstring hkOcr = HotkeyOcrBox().Text().c_str();
@@ -497,27 +539,29 @@ namespace winrt::dTranslate::implementation
         if (!WindowsIntegration::ValidateHotkey(hkTrans, err))
         {
             HotkeyStatusText().Text(winrt::hstring(L"Error: " + err));
-            return;
+            return false;
         }
         if (!WindowsIntegration::ValidateHotkey(hkOcr, err))
         {
             HotkeyStatusText().Text(winrt::hstring(L"Error: " + err));
-            return;
+            return false;
         }
 
         std::wstring regErr;
         if (!WindowsIntegration::Instance().ReRegisterHotkeys(hkTrans, hkOcr, regErr))
         {
             HotkeyStatusText().Text(winrt::hstring(regErr.empty() ? L"Hotkey registration failed" : regErr));
+            return false;
         }
 
-        auto settings = SettingsManager::Instance().GetSettings();
+        auto previous = SettingsManager::Instance().GetSettings();
+        auto settings = previous;
         settings.autoStart = AutoStartToggle().IsOn();
 
         int themeIdx = ThemeCombo().SelectedIndex();
         if (themeIdx == 1) settings.theme = L"Light";
         else if (themeIdx == 2) settings.theme = L"Dark";
-        else settings.theme = L"Default";
+        else settings.theme = L"System";
 
         auto selLangItem = AppLanguageCombo().SelectedItem().try_as<ComboBoxItem>();
         if (selLangItem && selLangItem.Tag())
@@ -526,6 +570,9 @@ namespace winrt::dTranslate::implementation
         }
 
         settings.compareTranslations = CompareTranslationsToggle().IsOn();
+        settings.saveHistory = SaveHistoryToggle().IsOn();
+        settings.closeToTray = CloseToTrayToggle().IsOn();
+        settings.primaryService = PrimaryServiceCombo().SelectedIndex();
 
         // Default languages
         int sIdx = DefaultSourceLangCombo().SelectedIndex();
@@ -545,7 +592,18 @@ namespace winrt::dTranslate::implementation
         settings.translateSelectedHotkey = hkTrans;
         settings.ocrHotkey = hkOcr;
 
-        SettingsManager::Instance().UpdateSettings(settings);
+        if (!SettingsManager::Instance().UpdateSettings(settings))
+        {
+            auto russian = LocalizationManager::Instance().GetCurrentLanguage() == L"ru";
+            std::wstring rollbackError;
+            bool restored = WindowsIntegration::Instance().ReRegisterHotkeys(
+                previous.translateSelectedHotkey, previous.ocrHotkey, rollbackError);
+            std::wstring message = russian ? L"Не удалось сохранить файл настроек." : L"Could not save settings file.";
+            if (!restored) message += L" " + rollbackError;
+            HotkeyStatusText().Text(winrt::hstring(message));
+            return false;
+        }
+        return true;
     }
 
     void SettingsWindow::ApplyLocalization()
@@ -579,7 +637,16 @@ namespace winrt::dTranslate::implementation
         SettingsAboutSubtitleText().Text(winrt::hstring(loc.Get(L"AboutSubtitle")));
         SettingsAboutAuthorText().Text(winrt::hstring(loc.Get(L"AboutCreatedBy")));
 
-        SettingsCloseBtn().Content(box_value(winrt::hstring(loc.Get(L"BtnClose"))));
+        bool russian = loc.GetCurrentLanguage() == L"ru";
+        SettingsSaveHint().Text(russian ? L"Тема, язык и автозапуск применяются сразу." : L"Theme, language and startup apply immediately.");
+        SettingsCloseBtn().Content(box_value(winrt::hstring(russian ? L"Сохранить и закрыть" : L"Save and close")));
+        PrimaryServiceCombo().Header(box_value(winrt::hstring(russian ? L"Переводчик по умолчанию" : L"Default provider")));
+        PrivacySectionTitle().Text(russian ? L"Конфиденциальность и история" : L"Privacy and history");
+        SaveHistoryToggle().Header(box_value(winrt::hstring(russian ? L"Сохранять историю переводов" : L"Save translation history")));
+        CloseToTrayToggle().Header(box_value(winrt::hstring(russian ? L"Скрывать окно в трей при закрытии" : L"Hide popup to tray on close")));
+        ClearHistoryBtn().Content(box_value(winrt::hstring(russian ? L"Очистить историю" : L"Clear history")));
+        ProviderPrivacyText().Text(russian ? L"Текст передаётся переводчикам. Yandex может использовать сторонние серверы Mozhi. Google использует альтернативный API Google, DeepL — экспериментальный веб-сервис." :
+            L"Translation providers receive submitted text. Yandex may use third-party Mozhi servers. Google uses an alternate Google API; DeepL uses an experimental web service.");
 
         int curSrc = DefaultSourceLangCombo().SelectedIndex();
         int curTgt = DefaultTargetLangCombo().SelectedIndex();

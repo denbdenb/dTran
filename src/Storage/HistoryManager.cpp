@@ -11,22 +11,23 @@ namespace dTranslate::Storage
 
     HistoryManager& HistoryManager::Instance()
     {
-        static HistoryManager instance;
+        static HistoryManager instance(SettingsManager::GetAppDataPath() / L"history.json");
         return instance;
     }
 
-    HistoryManager::HistoryManager()
+    HistoryManager::HistoryManager(std::filesystem::path historyFile)
+        : m_historyFile(std::move(historyFile))
     {
         Load();
     }
 
     void HistoryManager::AddItem(HistoryItem const& item)
     {
-        // Insert at beginning (most recent first)
-        m_items.insert(m_items.begin(), item);
-        if (m_items.size() > MaxItems)
         {
-            m_items.resize(MaxItems);
+            std::lock_guard lock(m_stateMutex);
+            m_items.insert(m_items.begin(), item);
+            if (m_items.size() > MaxItems) m_items.resize(MaxItems);
+            ++m_revision;
         }
         Save();
     }
@@ -53,12 +54,16 @@ namespace dTranslate::Storage
         return lower;
     }
 
+    std::vector<HistoryItem> HistoryManager::GetItems() const
+    {
+        std::lock_guard lock(m_stateMutex);
+        return m_items;
+    }
+
     std::vector<HistoryItem> HistoryManager::Search(std::wstring const& query) const
     {
-        if (query.empty())
-        {
-            return m_items;
-        }
+        auto items = GetItems();
+        if (query.empty()) return items;
 
         std::wstring lowerQuery = ToLowerUnicode(query);
 
@@ -71,7 +76,7 @@ namespace dTranslate::Storage
         }
 
         std::vector<HistoryItem> results;
-        for (auto const& item : m_items)
+        for (auto const& item : items)
         {
             std::wstring origLower = ToLowerUnicode(item.originalText);
             std::wstring transLower = ToLowerUnicode(item.translatedText);
@@ -107,17 +112,31 @@ namespace dTranslate::Storage
 
     void HistoryManager::Clear()
     {
-        m_items.clear();
+        {
+            std::lock_guard lock(m_stateMutex);
+            m_items.clear();
+            ++m_revision;
+        }
         Save();
     }
 
     void HistoryManager::Save()
     {
+        // Take the snapshot only after acquiring the file lock, so an older
+        // writer can never overwrite a newer snapshot.
+        std::lock_guard fileLock(m_fileMutex);
         try
         {
-            auto path = SettingsManager::GetAppDataPath() / L"history.json";
+            std::vector<HistoryItem> items;
+            uint64_t revision;
+            {
+                std::lock_guard lock(m_stateMutex);
+                items = m_items;
+                revision = m_revision;
+            }
+            auto const& path = m_historyFile;
             JsonArray arr;
-            for (auto const& item : m_items)
+            for (auto const& item : items)
             {
                 JsonObject obj;
                 obj.SetNamedValue(L"timestamp", JsonValue::CreateStringValue(item.timestamp));
@@ -129,12 +148,17 @@ namespace dTranslate::Storage
                 arr.Append(obj);
             }
 
-            std::wstring jsonStr = arr.Stringify().c_str();
-            std::wofstream file(path, std::ios::trunc);
-            if (file.is_open())
+            auto jsonStr = winrt::to_string(arr.Stringify());
+            std::ofstream file(path, std::ios::binary | std::ios::trunc);
+            file << jsonStr;
+            file.close();
+            if (!file)
             {
-                file << jsonStr;
+                OutputDebugStringW(L"[dTran] Failed to save HistoryManager.\n");
+                return;
             }
+            std::lock_guard lock(m_stateMutex);
+            m_savedRevision = revision;
         }
         catch (...)
         {
@@ -143,24 +167,31 @@ namespace dTranslate::Storage
 
     void HistoryManager::Load()
     {
+        std::lock_guard fileLock(m_fileMutex);
+        uint64_t revision;
+        {
+            std::lock_guard lock(m_stateMutex);
+            revision = m_revision;
+            if (revision != m_savedRevision) return; // Never reload over unsaved changes.
+        }
         try
         {
-            auto path = SettingsManager::GetAppDataPath() / L"history.json";
+            auto const& path = m_historyFile;
             if (!std::filesystem::exists(path)) return;
 
-            std::wifstream file(path);
+            std::ifstream file(path, std::ios::binary);
             if (!file.is_open()) return;
 
-            std::wstringstream buffer;
+            std::stringstream buffer;
             buffer << file.rdbuf();
-            std::wstring jsonStr = buffer.str();
+            auto jsonStr = buffer.str();
             if (jsonStr.empty()) return;
 
             JsonArray arr;
-            if (JsonArray::TryParse(jsonStr, arr))
+            if (JsonArray::TryParse(winrt::to_hstring(jsonStr), arr))
             {
-                m_items.clear();
-                for (uint32_t i = 0; i < arr.Size(); ++i)
+                std::vector<HistoryItem> loaded;
+                for (uint32_t i = 0; i < arr.Size() && i < MaxItems; ++i)
                 {
                     auto obj = arr.GetObjectAt(i);
                     HistoryItem item;
@@ -170,7 +201,13 @@ namespace dTranslate::Storage
                     if (obj.HasKey(L"sourceLang")) item.sourceLang = obj.GetNamedString(L"sourceLang").c_str();
                     if (obj.HasKey(L"targetLang")) item.targetLang = obj.GetNamedString(L"targetLang").c_str();
                     if (obj.HasKey(L"service")) item.service = obj.GetNamedString(L"service").c_str();
-                    m_items.push_back(std::move(item));
+                    loaded.push_back(std::move(item));
+                }
+                std::lock_guard lock(m_stateMutex);
+                if (m_revision == revision)
+                {
+                    m_items = std::move(loaded);
+                    m_savedRevision = ++m_revision;
                 }
             }
         }

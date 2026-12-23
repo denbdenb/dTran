@@ -17,14 +17,34 @@ namespace dTranslate::Translation
         return instance;
     }
 
+    GoogleTranslateService::GoogleTranslateService()
+        : GoogleTranslateService(
+            [](auto const& url, auto const& body, auto const& headers, int timeout, auto token)
+            {
+                return HttpClient::Instance().PostForm(url, body, headers, timeout, token);
+            },
+            [](auto const& url, auto token)
+            {
+                return HttpClient::Instance().Get(url, {}, 10000, token);
+            },
+            std::chrono::steady_clock::now)
+    {
+    }
+
+    GoogleTranslateService::GoogleTranslateService(PostFunction post, GetFunction get, Clock clock)
+        : m_post(std::move(post)), m_get(std::move(get)), m_now(std::move(clock))
+    {
+    }
+
     bool GoogleTranslateService::IsPrimaryInCooldown()
     {
+        auto now = m_now();
         std::lock_guard<std::mutex> lock(m_mutex);
         if (m_primaryCooldownUntil == std::chrono::steady_clock::time_point{})
         {
             return false;
         }
-        return std::chrono::steady_clock::now() < m_primaryCooldownUntil;
+        return now < m_primaryCooldownUntil;
     }
 
     void GoogleTranslateService::RecordPrimarySuccess()
@@ -36,11 +56,12 @@ namespace dTranslate::Translation
 
     void GoogleTranslateService::RecordPrimaryThrottled(int retryAfterSeconds)
     {
+        auto now = m_now();
         std::lock_guard<std::mutex> lock(m_mutex);
-        m_primaryConsecutive429++;
+        m_primaryConsecutive429 = (std::min)(m_primaryConsecutive429 + 1, 5);
 
         int cooldownSec = 0;
-        if (retryAfterSeconds > 0)
+        if (retryAfterSeconds >= 0)
         {
             cooldownSec = (std::min)(retryAfterSeconds, 120);
         }
@@ -51,11 +72,12 @@ namespace dTranslate::Translation
             cooldownSec = (std::min)(5 << shift, 60);
         }
 
-        m_primaryCooldownUntil = std::chrono::steady_clock::now() + std::chrono::seconds(cooldownSec);
+        m_primaryCooldownUntil = now + std::chrono::seconds(cooldownSec);
     }
 
     TranslationResult GoogleTranslateService::Translate(TranslationRequest const& request)
     {
+        if (request.cancellation.stop_requested()) return CancelledTranslation();
         TranslationResult result;
         result.serviceName = L"Google Translate (Web)";
         result.originalText = request.text;
@@ -103,6 +125,7 @@ namespace dTranslate::Translation
 
     TranslationResult GoogleTranslateService::TranslateSingleChunk(TranslationRequest const& request)
     {
+        if (request.cancellation.stop_requested()) return CancelledTranslation();
         TranslationResult result;
         result.serviceName = L"Google Translate (Web)";
         result.originalText = request.text;
@@ -115,31 +138,30 @@ namespace dTranslate::Translation
         }
 
         // 1. If primary endpoint is not in cooldown, try it first
+        bool primaryThrottled = false;
         if (!IsPrimaryInCooldown())
         {
-            result = TranslateWithInstantApi(request);
+            result = TranslateWithInstantApi(request, primaryThrottled);
+            if (request.cancellation.stop_requested()) return CancelledTranslation();
             if (result.success)
             {
                 RecordPrimarySuccess();
                 return result;
             }
 
-            // Check if primary returned 429
-            if (result.errorMessage.find(L"429") != std::wstring::npos)
-            {
-                RecordPrimaryThrottled(0);
-            }
         }
 
         // 2. Try fallback endpoint (clients5 dict-chrome-ex)
+        if (request.cancellation.stop_requested()) return CancelledTranslation();
         auto fallbackResult = TranslateWithFallbackApi(request);
+        if (request.cancellation.stop_requested()) return CancelledTranslation();
         if (fallbackResult.success)
         {
             return fallbackResult;
         }
 
         // 3. If both failed and we had a 429, present clean rate-limit message
-        if (result.errorMessage.find(L"429") != std::wstring::npos || IsPrimaryInCooldown())
+        if (primaryThrottled || IsPrimaryInCooldown())
         {
             result.success = false;
             result.errorMessage = L"Google Translate is temporarily rate-limited. Please wait a moment or switch to Yandex.";
@@ -149,7 +171,7 @@ namespace dTranslate::Translation
         return fallbackResult.errorMessage.empty() ? result : fallbackResult;
     }
 
-    TranslationResult GoogleTranslateService::TranslateWithInstantApi(TranslationRequest const& request)
+    TranslationResult GoogleTranslateService::TranslateWithInstantApi(TranslationRequest const& request, bool& throttled)
     {
         TranslationResult result;
         result.serviceName = L"Google Translate (Web)";
@@ -169,18 +191,17 @@ namespace dTranslate::Translation
             { L"User-Agent", L"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/144.0.0.0 Safari/537.36" }
         };
 
-        auto response = HttpClient::Instance().PostForm(url, formData, headers, 12000);
+        auto response = m_post(url, formData, headers, 12000, request.cancellation);
+        if (request.cancellation.stop_requested()) return CancelledTranslation();
 
         if (!response.IsSuccess())
         {
             result.success = false;
             if (response.statusCode == 429)
             {
+                throttled = true;
                 result.errorMessage = L"HTTP Error 429";
-                if (response.retryAfterSeconds > 0)
-                {
-                    RecordPrimaryThrottled(response.retryAfterSeconds);
-                }
+                RecordPrimaryThrottled(response.retryAfterSeconds);
             }
             else
             {
@@ -250,7 +271,7 @@ namespace dTranslate::Translation
         std::wstring url = L"https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=" +
             sl + L"&tl=" + tl + L"&q=" + encodedQuery;
 
-        auto response = HttpClient::Instance().Get(url);
+        auto response = m_get(url, request.cancellation);
 
         if (!response.IsSuccess())
         {
