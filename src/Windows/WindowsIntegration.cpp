@@ -55,12 +55,6 @@ namespace dTranslate::Windows
             return false;
         }
 
-        if (AddClipboardFormatListener(m_hWnd))
-        {
-            m_copyHook = SetWindowsHookExW(WH_KEYBOARD_LL, CopyKeyProc, GetModuleHandleW(nullptr), 0);
-            if (!m_copyHook) RemoveClipboardFormatListener(m_hWnd);
-        }
-
         bool trayOk = SetupTrayIcon();
         LogDebug(L"SetupTrayIcon result: %d", trayOk ? 1 : 0);
         bool hotkeyOk = RegisterHotkeys();
@@ -85,66 +79,9 @@ namespace dTranslate::Windows
 
         if (m_hWnd != nullptr)
         {
-            if (m_copyHook)
-            {
-                UnhookWindowsHookEx(m_copyHook);
-                m_copyHook = nullptr;
-                RemoveClipboardFormatListener(m_hWnd);
-            }
             DestroyWindow(m_hWnd);
             m_hWnd = nullptr;
         }
-    }
-
-    LRESULT CALLBACK WindowsIntegration::CopyKeyProc(int code, WPARAM wParam, LPARAM lParam)
-    {
-        auto& self = Instance();
-        if (code == HC_ACTION && (wParam == WM_KEYDOWN || wParam == WM_SYSKEYDOWN))
-        {
-            auto const& key = *reinterpret_cast<KBDLLHOOKSTRUCT const*>(lParam);
-            if (key.vkCode == 'C' && !(key.flags & LLKHF_INJECTED) &&
-                (GetAsyncKeyState(VK_CONTROL) & 0x8000) && !(GetAsyncKeyState(VK_MENU) & 0x8000) &&
-                !(GetAsyncKeyState(VK_SHIFT) & 0x8000))
-            {
-                HWND foreground = GetForegroundWindow();
-                DWORD process = 0;
-                if (foreground && GetWindowThreadProcessId(foreground, &process) && process != GetCurrentProcessId())
-                {
-                    self.m_copyWindow = foreground;
-                    self.m_copyProcess = process;
-                    self.m_copySequence = GetClipboardSequenceNumber();
-                    self.m_copyDeadline = GetTickCount64() + 1500;
-                }
-            }
-        }
-        return CallNextHookEx(self.m_copyHook, code, wParam, lParam);
-    }
-
-    void WindowsIntegration::OnClipboardUpdated()
-    {
-        if (!m_copyWindow || GetTickCount64() > m_copyDeadline ||
-            GetForegroundWindow() != m_copyWindow)
-        {
-            m_copyWindow = nullptr;
-            return;
-        }
-        if (GetClipboardSequenceNumber() == m_copySequence) return;
-        DWORD owner = 0;
-        HWND ownerWindow = GetClipboardOwner();
-        if (!ownerWindow || !GetWindowThreadProcessId(ownerWindow, &owner) || owner != m_copyProcess) return;
-
-        auto sequence = GetClipboardSequenceNumber();
-        auto copied = ClipboardHelper::GetText();
-        if (GetClipboardSequenceNumber() != sequence) return;
-        // Consume the physical copy once, before any UI or application callbacks.
-        m_copyWindow = nullptr;
-        if (copied.empty() || !m_onCopiedText) return;
-        auto selection = SelectionCapture::InspectSelection();
-        // The physical Ctrl+C and the clipboard owner establish the captured
-        // text. Some browser UIA ranges normalize or omit selection text.
-        // Replacement revalidates the exact selection before sending input.
-        bool editable = selection.editableTarget && selection.targetHwnd;
-        m_onCopiedText(copied, editable ? selection.targetHwnd : nullptr, editable);
     }
 
     bool WindowsIntegration::CreateMessageWindow()
@@ -651,10 +588,6 @@ namespace dTranslate::Windows
                     pThis->ShowTrayContextMenu(hWnd);
                 }
             }
-            return 0;
-
-        case WM_CLIPBOARDUPDATE:
-            pThis->OnClipboardUpdated();
             return 0;
 
         case WM_HOTKEY:

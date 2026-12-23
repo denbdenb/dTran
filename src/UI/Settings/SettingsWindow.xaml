@@ -194,7 +194,7 @@
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <TextBlock Text="dTran" FontSize="13" FontWeight="Bold" />
-                            <TextBlock x:Name="SettingsAboutVersionText" Text="v2.0.0" FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                            <TextBlock x:Name="SettingsAboutVersionText" Text="v2.0.1" FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
                         </StackPanel>
                         <TextBlock x:Name="SettingsAboutSubtitleText" Text="Lightweight system translator for Google &amp; Yandex" FontSize="13"
                                    Foreground="{ThemeResource TextFillColorTertiaryBrush}" />

@@ -6,7 +6,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows%2011%20%7C%2010%20x64-blue)](https://github.com/denbdenb/dTran)
-[![Release](https://img.shields.io/badge/Release-v2.0.0-green.svg)](https://github.com/denbdenb/dTran/releases)
+[![Release](https://img.shields.io/badge/Release-v2.0.1-green.svg)](https://github.com/denbdenb/dTran/releases)
 
 ![dTran Screenshot](docs/screenshot.png)
 
@@ -19,7 +19,7 @@
 * **Triple Translation Engines:** Google Translate, Yandex Translate, and DeepL Web translation with automatic language detection.
 * **Popup-First Workflow:** Stays unobtrusively in the system tray; press a hotkey or click the tray icon to open the lightweight popup.
 * **Translate Selected (`Ctrl+Alt+T`):** Captures highlighted text in any active window (browsers, editors, documents) via UI Automation and clipboard fallback.
-* **Automatic Clipboard Translation:** Copy text with Ctrl+C or paste into dTran to translate with your primary provider.
+* **Clipboard Translation:** Use the translation hotkey (Ctrl+Alt+T by default) to translate selected or copied text. Pasting directly into dTran also translates it.
 * **Replace Selected Text:** Translates and replaces the selected text directly inside the target application, safely restoring your clipboard afterwards.
 * **Screen OCR (`Ctrl+Alt+O`):** Snip any portion of the screen to recognize text using native `Windows.Media.Ocr` and immediately translate it.
 * **Text-to-Speech (TTS):** Clear audio pronunciation with automatic language detection and sequential streaming.
@@ -36,14 +36,14 @@
 ## Installation
 
 ### Recommended (Installer)
-1. Download **[`dTran-2.0.0-x64-Setup.exe`](https://github.com/denbdenb/dTran/releases/latest)** from the latest GitHub Release.
+1. Download **[`dTran-2.0.1-x64-Setup.exe`](https://github.com/denbdenb/dTran/releases/latest)** from the latest GitHub Release.
 2. Run the installer (installs into standard `C:\Program Files\dTran` without requiring Developer Mode).
 3. All framework dependencies (Windows App SDK Runtime and VCLibs) are self-contained.
 4. Launch dTran from the Start Menu, Desktop shortcut, or system tray.
 5. Highlight any text and press `Ctrl+Alt+T` to translate!
 
 ### Standalone (Portable Zip)
-1. Download **[`dTran-2.0.0-x64-Portable.zip`](https://github.com/denbdenb/dTran/releases/latest)** from the latest GitHub Release.
+1. Download **[`dTran-2.0.1-x64-Portable.zip`](https://github.com/denbdenb/dTran/releases/latest)** from the latest GitHub Release.
 2. Unpack the archive to any folder and run `dTranslate.exe`. No installation required.
 
 ### Uninstallation

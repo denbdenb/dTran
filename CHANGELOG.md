@@ -2,6 +2,11 @@
 
 All notable changes to **dTran** are documented in this file.
 
+## [2.0.1]
+
+### Changed
+- Removed system-wide Ctrl+C monitoring and automatic popup activation. Translation is explicitly triggered using the configured shortcut or app controls.
+
 ## [2.0.0] — 2026-12-22
 
 ### Added

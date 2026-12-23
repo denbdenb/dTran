@@ -20,7 +20,6 @@ namespace dTranslate::Windows
         // Callback hooks
         void SetOnOpenPopup(std::function<void()> callback) { m_onOpenPopup = callback; }
         void SetOnTranslateSelection(std::function<void(std::wstring const&, HWND, bool)> callback) { m_onTranslateSelection = callback; }
-        void SetOnCopiedText(std::function<void(std::wstring const&, HWND, bool)> callback) { m_onCopiedText = callback; }
         void SetOnTranslateClipboard(std::function<void()> callback) { m_onTranslateClipboard = callback; }
         void SetOnScreenOcr(std::function<void()> callback) { m_onScreenOcr = callback; }
         void SetOnOpenSettings(std::function<void()> callback) { m_onOpenSettings = callback; }
@@ -45,14 +44,6 @@ namespace dTranslate::Windows
 
         static LRESULT CALLBACK WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
 
-        static LRESULT CALLBACK CopyKeyProc(int code, WPARAM wParam, LPARAM lParam);
-        void OnClipboardUpdated();
-        HHOOK m_copyHook{ nullptr };
-        HWND m_copyWindow{ nullptr };
-        DWORD m_copyProcess{ 0 };
-        DWORD m_copySequence{ 0 };
-        ULONGLONG m_copyDeadline{ 0 };
-        std::function<void(std::wstring const&, HWND, bool)> m_onCopiedText;
         bool CreateMessageWindow();
         bool SetupTrayIcon();
         void RemoveTrayIcon();

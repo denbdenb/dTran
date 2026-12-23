@@ -132,7 +132,7 @@ namespace winrt::dTranslate::implementation
         m_settingsWindow.Activate();
     }
 
-    void App::ShowOrActivateQuickPopup(std::wstring const& text, HWND sourceHwnd, bool hasSelection, bool fromClipboard)
+    void App::ShowOrActivateQuickPopup(std::wstring const& text, HWND sourceHwnd, bool hasSelection)
     {
         LogAppDebug(L"App::ShowOrActivateQuickPopup enter (text len: %zu)", text.length());
         if (!m_popupWindow)
@@ -151,7 +151,7 @@ namespace winrt::dTranslate::implementation
         {
             if (!text.empty() || hasSelection)
             {
-                popupImpl->SetSelectedTextWithContext(winrt::hstring(text), sourceHwnd, hasSelection, fromClipboard);
+                popupImpl->SetSelectedTextWithContext(winrt::hstring(text), sourceHwnd, hasSelection);
             }
         }
 
@@ -280,11 +280,6 @@ namespace winrt::dTranslate::implementation
             win.SetOnTranslateSelection([this](std::wstring const& text, HWND sourceHwnd, bool hasSelection)
             {
                 ShowOrActivateQuickPopup(text, sourceHwnd, hasSelection);
-            });
-
-            win.SetOnCopiedText([this](std::wstring const& text, HWND sourceHwnd, bool editable)
-            {
-                ShowOrActivateQuickPopup(text, sourceHwnd, editable, true);
             });
 
             win.SetOnTranslateClipboard([this]()
