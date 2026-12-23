@@ -12,6 +12,8 @@ namespace winrt::dTranslate::implementation
         ~SettingsWindow();
 
     private:
+        winrt::Microsoft::UI::Xaml::Controls::ContentDialog m_clearHistoryDialog{ nullptr };
+        winrt::fire_and_forget ConfirmClearHistory();
         HWND m_hwnd{ nullptr };
         bool m_isLoadingSettings{ false };
         bool m_closed{ false };

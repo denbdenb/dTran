@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "../ClearHistoryDialog.h"
 #include "SettingsWindow.xaml.h"
 #if __has_include("SettingsWindow.g.cpp")
 #include "SettingsWindow.g.cpp"
@@ -10,6 +11,7 @@
 #include "../../Translation/LanguageCatalog.h"
 #include "../../Windows/WindowsIntegration.h"
 #include <winrt/Microsoft.UI.Windowing.h>
+#include <winrt/Microsoft.UI.Xaml.Automation.h>
 #include <winrt/Microsoft.UI.Xaml.Media.Imaging.h>
 #include <winrt/Windows.Foundation.h>
 #include <microsoft.ui.xaml.window.h>
@@ -118,6 +120,12 @@ namespace winrt::dTranslate::implementation
 
         AppWindow().Closing([this](auto&&, Microsoft::UI::Windowing::AppWindowClosingEventArgs const& args)
         {
+            if (m_clearHistoryDialog)
+            {
+                args.Cancel(true);
+                m_clearHistoryDialog.Hide();
+                return;
+            }
             if (!m_closeApproved && !SaveSettings()) args.Cancel(true);
         });
 
@@ -383,7 +391,8 @@ namespace winrt::dTranslate::implementation
         {
             if (args.Key() == Windows::System::VirtualKey::Escape)
             {
-                if (SaveSettings())
+                if (m_clearHistoryDialog) m_clearHistoryDialog.Hide();
+                else if (SaveSettings())
                 {
                     m_closeApproved = true;
                     Close();
@@ -513,10 +522,7 @@ namespace winrt::dTranslate::implementation
 
         ClearHistoryBtn().Click([this](auto&&, auto&&)
         {
-            auto russian = LocalizationManager::Instance().GetCurrentLanguage() == L"ru";
-            if (MessageBoxW(nullptr, russian ? L"Очистить всю историю переводов?" : L"Clear all translation history?",
-                L"dTran", MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) == IDYES)
-                HistoryManager::Instance().Clear();
+            ConfirmClearHistory();
         });
 
         // 5. Close button
@@ -528,6 +534,27 @@ namespace winrt::dTranslate::implementation
                 Close();
             }
         });
+    }
+
+    winrt::fire_and_forget SettingsWindow::ConfirmClearHistory()
+    {
+        if (m_clearHistoryDialog) co_return;
+        auto self = get_strong();
+        try
+        {
+            auto dialog = ::dTranslate::UI::CreateClearHistoryDialog(SettingsRootGrid());
+            m_clearHistoryDialog = dialog;
+            auto result = co_await dialog.ShowAsync();
+            if (result == ContentDialogResult::Primary)
+            {
+                HistoryManager::Instance().Clear();
+            }
+        }
+        catch (winrt::hresult_error const& error)
+        {
+            OutputDebugStringW(error.message().c_str());
+        }
+        self->m_clearHistoryDialog = nullptr;
     }
 
     bool SettingsWindow::SaveSettings()
@@ -642,8 +669,10 @@ namespace winrt::dTranslate::implementation
         SettingsCloseBtn().Content(box_value(winrt::hstring(russian ? L"Сохранить и закрыть" : L"Save and close")));
         PrimaryServiceCombo().Header(box_value(winrt::hstring(russian ? L"Переводчик по умолчанию" : L"Default provider")));
         PrivacySectionTitle().Text(russian ? L"Конфиденциальность и история" : L"Privacy and history");
-        SaveHistoryToggle().Header(box_value(winrt::hstring(russian ? L"Сохранять историю переводов" : L"Save translation history")));
-        CloseToTrayToggle().Header(box_value(winrt::hstring(russian ? L"Скрывать окно в трей при закрытии" : L"Hide popup to tray on close")));
+        SaveHistoryLabel().Text(russian ? L"Сохранять историю переводов" : L"Save translation history");
+        Microsoft::UI::Xaml::Automation::AutomationProperties::SetName(SaveHistoryToggle(), SaveHistoryLabel().Text());
+        CloseToTrayLabel().Text(russian ? L"Скрывать окно в трей при закрытии" : L"Hide popup to tray on close");
+        Microsoft::UI::Xaml::Automation::AutomationProperties::SetName(CloseToTrayToggle(), CloseToTrayLabel().Text());
         ClearHistoryBtn().Content(box_value(winrt::hstring(russian ? L"Очистить историю" : L"Clear history")));
         ProviderPrivacyText().Text(russian ? L"Текст передаётся переводчикам. Yandex может использовать сторонние серверы Mozhi. Google использует альтернативный API Google, DeepL — экспериментальный веб-сервис." :
             L"Translation providers receive submitted text. Yandex may use third-party Mozhi servers. Google uses an alternate Google API; DeepL uses an experimental web service.");

@@ -12,7 +12,7 @@ namespace dTranslate::Storage
         const wchar_t* value;
     };
 
-    // en (85 entries)
+    // en (87 entries)
     static constexpr StringEntry s_strings_en[] = {
         { L"AboutCreatedBy", L"Created with ❤️ by denb" },
         { L"AboutSubtitle", L"Lightweight system translator for Google & Yandex" },
@@ -40,6 +40,8 @@ namespace dTranslate::Storage
         { L"GoogleTranslate", L"Google Translate" },
         { L"GoogleTts", L"Google TTS" },
         { L"HistoryClear", L"Clear all" },
+        { L"HistoryClearConfirm", L"Clear all translation history?" },
+        { L"HistoryClearWarning", L"All saved translations will be permanently deleted. This action cannot be undone." },
         { L"HistoryCopy", L"Copy" },
         { L"HistoryEmpty", L"No translations in history" },
         { L"HistoryInsert", L"Insert" },
@@ -101,7 +103,7 @@ namespace dTranslate::Storage
         { L"YandexTranslate", L"Yandex Translate" },
     };
 
-    // ru (85 entries)
+    // ru (87 entries)
     static constexpr StringEntry s_strings_ru[] = {
         { L"AboutCreatedBy", L"Created with ❤️ by denb" },
         { L"AboutSubtitle", L"Лёгкий системный переводчик для Google и Яндекс" },
@@ -129,6 +131,8 @@ namespace dTranslate::Storage
         { L"GoogleTranslate", L"Google Translate" },
         { L"GoogleTts", L"Google TTS" },
         { L"HistoryClear", L"Очистить всё" },
+        { L"HistoryClearConfirm", L"Очистить всю историю переводов?" },
+        { L"HistoryClearWarning", L"Все сохранённые переводы будут удалены без возможности восстановления." },
         { L"HistoryCopy", L"Копировать" },
         { L"HistoryEmpty", L"История переводов пуста" },
         { L"HistoryInsert", L"Вставить" },
@@ -190,7 +194,7 @@ namespace dTranslate::Storage
         { L"YandexTranslate", L"Яндекс Переводчик" },
     };
 
-    // es (85 entries)
+    // es (87 entries)
     static constexpr StringEntry s_strings_es[] = {
         { L"AboutCreatedBy", L"Created with ❤️ by denb" },
         { L"AboutSubtitle", L"Traductor ligero de escritorio para Google y Yandex" },
@@ -218,6 +222,8 @@ namespace dTranslate::Storage
         { L"GoogleTranslate", L"Google Translate" },
         { L"GoogleTts", L"Google TTS" },
         { L"HistoryClear", L"Borrar todo" },
+        { L"HistoryClearConfirm", L"¿Borrar todo el historial de traducciones?" },
+        { L"HistoryClearWarning", L"Se eliminarán todas las traducciones guardadas. Esta acción no se puede deshacer." },
         { L"HistoryCopy", L"Copiar" },
         { L"HistoryEmpty", L"No hay traducciones en el historial" },
         { L"HistoryInsert", L"Insertar" },
@@ -279,7 +285,7 @@ namespace dTranslate::Storage
         { L"YandexTranslate", L"Traductor de Yandex" },
     };
 
-    // de (85 entries)
+    // de (87 entries)
     static constexpr StringEntry s_strings_de[] = {
         { L"AboutCreatedBy", L"Created with ❤️ by denb" },
         { L"AboutSubtitle", L"Leichtgewichtiger Desktop-Übersetzer für Google & Yandex" },
@@ -307,6 +313,8 @@ namespace dTranslate::Storage
         { L"GoogleTranslate", L"Google Translate" },
         { L"GoogleTts", L"Google TTS" },
         { L"HistoryClear", L"Alles löschen" },
+        { L"HistoryClearConfirm", L"Gesamten Übersetzungsverlauf löschen?" },
+        { L"HistoryClearWarning", L"Alle gespeicherten Übersetzungen werden dauerhaft gelöscht. Dieser Vorgang kann nicht rückgängig gemacht werden." },
         { L"HistoryCopy", L"Kopieren" },
         { L"HistoryEmpty", L"Keine Übersetzungen im Verlauf" },
         { L"HistoryInsert", L"Einfügen" },
@@ -368,7 +376,7 @@ namespace dTranslate::Storage
         { L"YandexTranslate", L"Yandex Übersetzer" },
     };
 
-    // fr (85 entries)
+    // fr (87 entries)
     static constexpr StringEntry s_strings_fr[] = {
         { L"AboutCreatedBy", L"Created with ❤️ by denb" },
         { L"AboutSubtitle", L"Traducteur de bureau léger pour Google et Yandex" },
@@ -396,6 +404,8 @@ namespace dTranslate::Storage
         { L"GoogleTranslate", L"Google Translate" },
         { L"GoogleTts", L"Google TTS" },
         { L"HistoryClear", L"Tout effacer" },
+        { L"HistoryClearConfirm", L"Effacer tout l'historique des traductions ?" },
+        { L"HistoryClearWarning", L"Toutes les traductions enregistrées seront définitivement supprimées. Cette action est irréversible." },
         { L"HistoryCopy", L"Copier" },
         { L"HistoryEmpty", L"Aucune traduction dans l'historique" },
         { L"HistoryInsert", L"Insérer" },
@@ -457,7 +467,7 @@ namespace dTranslate::Storage
         { L"YandexTranslate", L"Traducteur Yandex" },
     };
 
-    // pt-BR (85 entries)
+    // pt-BR (87 entries)
     static constexpr StringEntry s_strings_pt_BR[] = {
         { L"AboutCreatedBy", L"Created with ❤️ by denb" },
         { L"AboutSubtitle", L"Tradutor de desktop leve para Google e Yandex" },
@@ -485,6 +495,8 @@ namespace dTranslate::Storage
         { L"GoogleTranslate", L"Google Translate" },
         { L"GoogleTts", L"Google TTS" },
         { L"HistoryClear", L"Limpar tudo" },
+        { L"HistoryClearConfirm", L"Limpar todo o histórico de traduções?" },
+        { L"HistoryClearWarning", L"Todas as traduções guardadas serão eliminadas permanentemente. Esta ação não pode ser desfeita." },
         { L"HistoryCopy", L"Copiar" },
         { L"HistoryEmpty", L"Nenhuma tradução no histórico" },
         { L"HistoryInsert", L"Inserir" },
@@ -546,7 +558,7 @@ namespace dTranslate::Storage
         { L"YandexTranslate", L"Yandex Tradutor" },
     };
 
-    // it (85 entries)
+    // it (87 entries)
     static constexpr StringEntry s_strings_it[] = {
         { L"AboutCreatedBy", L"Created with ❤️ by denb" },
         { L"AboutSubtitle", L"Traduttore desktop leggero per Google e Yandex" },
@@ -574,6 +586,8 @@ namespace dTranslate::Storage
         { L"GoogleTranslate", L"Google Translate" },
         { L"GoogleTts", L"Google TTS" },
         { L"HistoryClear", L"Cancella tutto" },
+        { L"HistoryClearConfirm", L"Cancellare tutta la cronologia delle traduzioni?" },
+        { L"HistoryClearWarning", L"Tutte le traduzioni salvate saranno eliminate definitivamente. Questa azione non può essere annullata." },
         { L"HistoryCopy", L"Copia" },
         { L"HistoryEmpty", L"Nessuna traduzione nella cronologia" },
         { L"HistoryInsert", L"Inserisci" },
@@ -635,7 +649,7 @@ namespace dTranslate::Storage
         { L"YandexTranslate", L"Traduttore Yandex" },
     };
 
-    // ja (85 entries)
+    // ja (87 entries)
     static constexpr StringEntry s_strings_ja[] = {
         { L"AboutCreatedBy", L"Created with ❤️ by denb" },
         { L"AboutSubtitle", L"Google & Yandex 向けの軽量デスクトップ翻訳ツール" },
@@ -663,6 +677,8 @@ namespace dTranslate::Storage
         { L"GoogleTranslate", L"Google Translate" },
         { L"GoogleTts", L"Google TTS" },
         { L"HistoryClear", L"すべてクリア" },
+        { L"HistoryClearConfirm", L"翻訳履歴をすべて削除しますか？" },
+        { L"HistoryClearWarning", L"保存された翻訳はすべて完全に削除されます。この操作は取り消せません。" },
         { L"HistoryCopy", L"コピー" },
         { L"HistoryEmpty", L"翻訳履歴はありません" },
         { L"HistoryInsert", L"挿入" },
@@ -724,7 +740,7 @@ namespace dTranslate::Storage
         { L"YandexTranslate", L"Yandex翻訳" },
     };
 
-    // ko (85 entries)
+    // ko (87 entries)
     static constexpr StringEntry s_strings_ko[] = {
         { L"AboutCreatedBy", L"Created with ❤️ by denb" },
         { L"AboutSubtitle", L"Google 및 Yandex를 위한 경량 데스크톱 번역기" },
@@ -752,6 +768,8 @@ namespace dTranslate::Storage
         { L"GoogleTranslate", L"Google Translate" },
         { L"GoogleTts", L"Google TTS" },
         { L"HistoryClear", L"모두 지우기" },
+        { L"HistoryClearConfirm", L"번역 기록을 모두 삭제하시겠습니까?" },
+        { L"HistoryClearWarning", L"저장된 모든 번역이 영구적으로 삭제됩니다. 이 작업은 취소할 수 없습니다." },
         { L"HistoryCopy", L"복사" },
         { L"HistoryEmpty", L"번역 기록이 없습니다" },
         { L"HistoryInsert", L"삽입" },
@@ -813,7 +831,7 @@ namespace dTranslate::Storage
         { L"YandexTranslate", L"Yandex 번역" },
     };
 
-    // zh-Hans (85 entries)
+    // zh-Hans (87 entries)
     static constexpr StringEntry s_strings_zh_Hans[] = {
         { L"AboutCreatedBy", L"Created with ❤️ by denb" },
         { L"AboutSubtitle", L"适用于 Google 与 Yandex 的轻量级桌面翻译工具" },
@@ -841,6 +859,8 @@ namespace dTranslate::Storage
         { L"GoogleTranslate", L"Google Translate" },
         { L"GoogleTts", L"Google TTS" },
         { L"HistoryClear", L"清空全部" },
+        { L"HistoryClearConfirm", L"清空所有翻译历史记录？" },
+        { L"HistoryClearWarning", L"所有已保存的翻译都将被永久删除。此操作无法撤消。" },
         { L"HistoryCopy", L"复制" },
         { L"HistoryEmpty", L"历史记录为空" },
         { L"HistoryInsert", L"插入" },

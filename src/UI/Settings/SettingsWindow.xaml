@@ -169,11 +169,27 @@
 
             <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                     BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
-                    CornerRadius="8" Padding="12">
-                <StackPanel Spacing="8">
-                    <TextBlock x:Name="PrivacySectionTitle" Text="Privacy and history" FontWeight="SemiBold"/>
-                    <ToggleSwitch x:Name="SaveHistoryToggle" Header="Save translation history"/>
-                    <ToggleSwitch x:Name="CloseToTrayToggle" Header="Hide popup to tray on close"/>
+                    CornerRadius="8" Padding="12,8,12,8">
+                <StackPanel Spacing="6">
+                    <TextBlock x:Name="PrivacySectionTitle" Text="Privacy and history" FontSize="13" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="SaveHistoryLabel" Text="Save translation history" VerticalAlignment="Center" FontSize="13" TextWrapping="Wrap" />
+                        <ToggleSwitch x:Name="SaveHistoryToggle" AutomationProperties.Name="Save translation history" Grid.Column="1"
+                                      HorizontalAlignment="Right" VerticalAlignment="Center" MinWidth="0" OnContent="" OffContent="" Margin="0,-6,0,-6" />
+                    </Grid>
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="CloseToTrayLabel" Text="Hide popup to tray on close" VerticalAlignment="Center" FontSize="13" TextWrapping="Wrap" />
+                        <ToggleSwitch x:Name="CloseToTrayToggle" AutomationProperties.Name="Hide popup to tray on close" Grid.Column="1"
+                                      HorizontalAlignment="Right" VerticalAlignment="Center" MinWidth="0" OnContent="" OffContent="" Margin="0,-6,0,-6" />
+                    </Grid>
                     <TextBlock x:Name="ProviderPrivacyText" Text="Translation providers receive submitted text. Google and Yandex may use external fallback services." TextWrapping="Wrap" FontSize="13"/>
                     <Button x:Name="ClearHistoryBtn" Content="Clear history"/>
                 </StackPanel>

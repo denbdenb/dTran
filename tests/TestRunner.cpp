@@ -769,14 +769,14 @@ void TestLocalizationManager()
     TEST_ASSERT(!LocalizationManager::IsValidLanguage(L"xx"), L"IsValidLanguage returns false for unknown code");
     TEST_ASSERT(!LocalizationManager::IsValidLanguage(L"fr-FR"), L"IsValidLanguage returns false for unnormalized regional tag");
 
-    // Canonical keys (all 85)
+    // Canonical keys (all 87)
     std::vector<std::wstring> canonicalKeys = {
         L"AboutCreatedBy", L"AboutSubtitle", L"AboutVersion", L"AppLanguage", L"AppTitle",
         L"AutoDetect", L"BtnClose", L"BtnTranslate", L"CharCountPlural", L"CharCountSingle",
         L"CompareTranslations", L"ComparisonHeader", L"DeepL", L"DeepLNoticeDesc", L"DeepLNoticeTitle",
         L"DeepLTranslate", L"DefaultSource", L"DefaultTarget", L"ErrorDeepLRateLimited", L"ErrorDeepLUnavailable",
         L"ErrorDeepLUnsupportedLanguage", L"ErrorYandexUnsupportedLanguage", L"Google", L"GoogleTranslate", L"GoogleTts",
-        L"HistoryClear", L"HistoryCopy", L"HistoryEmpty", L"HistoryInsert", L"HistoryNoResults",
+        L"HistoryClear", L"HistoryClearConfirm", L"HistoryClearWarning", L"HistoryCopy", L"HistoryEmpty", L"HistoryInsert", L"HistoryNoResults",
         L"HistorySearchPlaceholder", L"HotkeyCaptured", L"HotkeyConflict", L"HotkeyOcr", L"HotkeyResetSuccess",
         L"HotkeyTranslateSelected", L"OcrBtnCancel", L"OcrBtnCopy", L"OcrBtnTranslate", L"OcrCapturing",
         L"OcrFailed", L"OcrInstruction", L"OcrNoTextFound", L"RateLimited", L"ResultPlaceholder", L"ResultTextHeader",
@@ -789,7 +789,7 @@ void TestLocalizationManager()
         L"Translating", L"TrayExit", L"TrayOpenWindow", L"TrayScreenOcr", L"TraySettings",
         L"TrayTooltip", L"TrayTranslateClipboard", L"Yandex", L"YandexTranslate"
     };
-    TEST_ASSERT(canonicalKeys.size() == 85, L"Canonical keys count is exactly 85");
+    TEST_ASSERT(canonicalKeys.size() == 87, L"Canonical keys count is exactly 87");
 
     // 2. Full 10-language coverage check
     bool allLocalesValid = true;
@@ -813,7 +813,7 @@ void TestLocalizationManager()
             }
         }
     }
-    TEST_ASSERT(allLocalesValid, L"100% key completeness verified across all 10 languages (850 lookups)");
+    TEST_ASSERT(allLocalesValid, L"100% key completeness verified across all 10 languages (870 lookups)");
 
     std::vector<std::wstring> resultHeaders = {
         L"Translation", L"Перевод", L"Traducción", L"Übersetzung", L"Traduction",

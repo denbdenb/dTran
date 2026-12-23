@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "../ClearHistoryDialog.h"
 #include "QuickPopupWindow.xaml.h"
 #include <winrt/Microsoft.UI.Xaml.Automation.h>
 #if __has_include("QuickPopupWindow.g.cpp")
@@ -107,6 +108,12 @@ namespace winrt::dTranslate::implementation
         // Intercept close button: Hide to tray instead of destroying
         AppWindow().Closing([this](auto&&, Microsoft::UI::Windowing::AppWindowClosingEventArgs const& args)
         {
+            if (m_clearHistoryDialog)
+            {
+                args.Cancel(true);
+                m_clearHistoryDialog.Hide();
+                return;
+            }
             if (SettingsManager::Instance().GetSettings().closeToTray)
             {
                 args.Cancel(true);
@@ -510,7 +517,7 @@ namespace winrt::dTranslate::implementation
         // Preview the shortcut before the multiline TextBox consumes Enter.
         PopupRootGrid().PreviewKeyDown([this](auto&&, KeyRoutedEventArgs const& e)
         {
-            if (e.Key() == VirtualKey::Enter && (::GetKeyState(VK_CONTROL) & 0x8000))
+            if (!m_clearHistoryDialog && e.Key() == VirtualKey::Enter && (::GetKeyState(VK_CONTROL) & 0x8000))
             {
                 InvokeTranslationAction();
                 e.Handled(true);
@@ -520,7 +527,8 @@ namespace winrt::dTranslate::implementation
         {
             if (e.Key() == VirtualKey::Escape)
             {
-                if (m_inHistoryMode)
+                if (m_clearHistoryDialog) m_clearHistoryDialog.Hide();
+                else if (m_inHistoryMode)
                 {
                     ToggleHistoryView();
                 }
@@ -660,12 +668,30 @@ namespace winrt::dTranslate::implementation
 
         PopupHistoryClearBtn().Click([this](auto&&, auto&&)
         {
-            auto russian = LocalizationManager::Instance().GetCurrentLanguage() == L"ru";
-            if (MessageBoxW(m_hwnd, russian ? L"Очистить всю историю переводов?" : L"Clear all translation history?",
-                L"dTran", MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) != IDYES) return;
-            HistoryManager::Instance().Clear();
-            RefreshHistory();
+            ConfirmClearHistory();
         });
+    }
+
+    winrt::fire_and_forget QuickPopupWindow::ConfirmClearHistory()
+    {
+        if (m_clearHistoryDialog) co_return;
+        auto self = get_strong();
+        try
+        {
+            auto dialog = ::dTranslate::UI::CreateClearHistoryDialog(PopupRootGrid());
+            m_clearHistoryDialog = dialog;
+            auto result = co_await dialog.ShowAsync();
+            if (result == ContentDialogResult::Primary)
+            {
+                HistoryManager::Instance().Clear();
+                self->RefreshHistory();
+            }
+        }
+        catch (winrt::hresult_error const& error)
+        {
+            OutputDebugStringW(error.message().c_str());
+        }
+        self->m_clearHistoryDialog = nullptr;
     }
 
     void QuickPopupWindow::SetSelectedTextWithContext(winrt::hstring const& text, HWND sourceHwnd, bool hasSelection, bool fromClipboard)
@@ -709,6 +735,7 @@ namespace winrt::dTranslate::implementation
 
     void QuickPopupWindow::HidePopup()
     {
+        if (m_clearHistoryDialog) m_clearHistoryDialog.Hide();
         if (m_translationState.IsPending()) InvalidateTranslation();
         m_hasSelectionContext = false;
         m_sourceHwnd = nullptr;

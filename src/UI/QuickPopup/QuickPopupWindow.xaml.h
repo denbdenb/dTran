@@ -20,6 +20,8 @@ namespace winrt::dTranslate::implementation
         std::wstring GetSourceLangCode();
 
     private:
+        winrt::Microsoft::UI::Xaml::Controls::ContentDialog m_clearHistoryDialog{ nullptr };
+        winrt::fire_and_forget ConfirmClearHistory();
         int m_selectedServiceIndex{ 0 };
         int m_defaultServiceIndex{ 0 };
         std::vector<std::wstring> m_sourceLangCodes;

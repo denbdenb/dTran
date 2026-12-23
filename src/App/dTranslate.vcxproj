@@ -132,6 +132,7 @@
     <ClInclude Include="..\Audio\GoogleTtsService.h" />
     <ClInclude Include="..\OCR\WindowsOcrService.h" />
     <ClInclude Include="..\OCR\ScreenSnipper.h" />
+    <ClInclude Include="..\UI\ClearHistoryDialog.h" />
     <ClInclude Include="..\UI\Tray\TrayMenuManager.h" />
   </ItemGroup>
 
